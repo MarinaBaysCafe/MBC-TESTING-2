@@ -7,7 +7,7 @@
 <script src="../../shared/js/security.js"></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
-<script src="../../shared/js/cloud.js" data-uses="sales,shifts,expenses,counter,inventory,invlog"></script>
+<script src="../../shared/js/cloud.js" data-uses="sales,shifts,expenses,counter"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="author" content="Marina Bay's Cafe">
 <meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
@@ -81,7 +81,7 @@
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/guard.js"></script>
-<script src="../../shared/js/inv-log.js"></script>
+<script src="../../shared/js/daily-inv.js"></script>
 <script src="../../shared/js/backup.js"></script>
 <script>
 (function () {
@@ -177,7 +177,7 @@
       '<div class="help">Count the cash in the drawer. ' + (counted > 0 ? 'Today\'s count in the Money counter is ' + esc(N(counted)) + '.' : 'You can also count it in the Money counter first.') + '</div>' +
       '<div class="frow"><label for="enActual">Actual cash amount</label><input autocomplete="off" class="field num" id="enActual" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="' + (counted > 0 ? counted : '') + '"></div>' +
       '<div class="rrow strong"><span id="enDiffLabel">Difference</span><span class="num" id="enDiff">-</span></div>' +
-      (r.drinks ? '<div class="help">The cups and lids used are taken off Inventory when the shift ends.</div>' : '') +
+      (r.drinks ? '<div class="help">The cups and lids used go to OUT on the Bar sheet of Inventory when the shift ends.</div>' : '') +
       '<div class="frow"><label for="enBy">Closed by</label><input class="field" id="enBy" type="text" maxlength="30" placeholder="Name" value="' + esc(S.lastUser() || cur.openedBy) + '" autocomplete="off"></div>' +
       '</div><div class="sh-foot"><button class="secondary" id="enOnly">End shift</button><button class="primary" id="enPrint">End and print</button></div>';
     openSheet(); updDiff(r);

@@ -8,7 +8,7 @@ global.document = { addEventListener: function () {}, getElementById: function (
 function boot(pre) {
   store = {}; failKey = null; delete global.MBCloud;
   Object.keys(pre || {}).forEach(function (k) { store[k] = JSON.stringify(pre[k]); });
-  ['menu-default.js', 'inventory-default.js', 'app-data.js', 'shift-lib.js'].forEach(function (f) { (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'shared', 'js', f), 'utf8')); });
+  ['menu-default.js', 'inventory-default.js', 'app-data.js', 'daily-inv.js', 'shift-lib.js'].forEach(function (f) { (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'shared', 'js', f), 'utf8')); });
   return global.MBShift;
 }
 var line = { name: 'Latte', opt: '16 oz Iced', price: 100, qty: 1, addons: [] };
@@ -86,32 +86,67 @@ test('an order with no line discount prints the same as before', function () {
   eq(s.lines[0].disc, undefined);
 });
 
-/* stock: cups and lids come off when an order is saved (stockOut), refund(id, returnStock) decides if they go back */
-function stockOf(S, name) { return global.MBData.getInventory().items.filter(function (i) { return i.name === name; })[0]; }
-function setStock(name, qty) { var it = global.MBData.getInventory().items.filter(function (i) { return i.name === name; })[0]; it.qty = qty; it.updated = '2026-01-01'; global.MBData.saveInventory(); return it; }
-test('deductInventory is gone: stock comes off when the order is saved', function () {
-  var S = boot(); S.start(500, 'Ana'); eq(typeof S.deductInventory, 'undefined');
-  setStock('16oz dabba', 5); setStock('Flat lids', 5); sell(S);
-  eq([stockOf(S, '16oz dabba').qty, stockOf(S, 'Flat lids').qty], [4, 4]);
+/* cups and lids: after a shift is closed they go to OUT on the Bar sheet of the daily inventory (daily-inv.js) */
+var KEY = 'marinabays_dailyinv_v1';
+function barRows(d) { var db = JSON.parse(store[KEY] || 'null'); var day = db && db.days[d || global.MBDailyInv.today()]; return (day && day.bar && day.bar.rows) || {}; }
+function outOf(name) { var r = barRows()[name]; return r ? [r.u, r.a] : null; }
+test('nothing goes to the inventory while the shift is open', function () {
+  var S = boot(); S.start(500, 'Ana'); sell(S); sell(S);
+  eq(store[KEY], undefined);
 });
-test('refund(id) keeps the stock used (the drink was made); refund(id, true) puts the cup and lid back', function () {
-  var S = boot(); S.start(500, 'Ana'); setStock('16oz dabba', 5); setStock('Flat lids', 5);
-  var a = sell(S), b = sell(S); eq(stockOf(S, '16oz dabba').qty, 3);
-  eq(S.refund(a.id), true); eq(stockOf(S, '16oz dabba').qty, 3);
-  eq(S.refund(b.id, true), true); eq([stockOf(S, '16oz dabba').qty, stockOf(S, 'Flat lids').qty], [4, 4]);
-  eq(S.refund(a.id, true), false);      // already refunded: nothing happens, nothing is put back
-  eq(stockOf(S, '16oz dabba').qty, 4);
+test('closing the shift puts the cups and lids into OUT on the Bar sheet', function () {
+  var S = boot(); S.start(500, 'Ana'); sell(S); sell(S); S.close('Ana', 700);
+  eq([outOf('16oz dabba'), outOf('Flat lids')], [['2', '2'], ['2', '2']]);
+  eq(outOf('Dome lids'), null);
 });
-test('selling more than is in stock saves the order and records the shortage', function () {
-  var S = boot(); S.start(500, 'Ana'); setStock('16oz dabba', 1); setStock('Flat lids', 5);
-  sell(S); var s2 = sell(S);
-  if (!s2) throw new Error('the order was refused');
-  eq(s2.short, { '16oz dabba': 1 });
-  eq(S.shortages(), [{ name: '16oz dabba', missing: 1 }]);
+test('a second shift the same day adds to the same total (worked out from the sales, not added up)', function () {
+  var S = boot(); S.start(500, 'Ana'); sell(S); S.close('Ana', 600);
+  S.start(500, 'Ben'); sell(S); sell(S); sell(S); eq(outOf('16oz dabba'), ['1', '1']); S.close('Ben', 800);
+  eq(outOf('16oz dabba'), ['4', '4']);
+  S.settleShift(2); eq(outOf('16oz dabba'), ['4', '4']);   // calling again changes nothing
 });
-test('a cup that was never counted is not taken off and not reported as short', function () {
-  var S = boot(); S.start(500, 'Ana'); var it = stockOf(S, '16oz dabba'); it.qty = 0; it.updated = ''; global.MBData.saveInventory();
-  var s = sell(S); eq(s.short, undefined); eq(s.unc.indexOf('16oz dabba') >= 0, true); eq(stockOf(S, '16oz dabba').qty, 0);
+test('refund keeps the cups used; refund with "return" takes them off again', function () {
+  var S = boot(); S.start(500, 'Ana'); var a = sell(S), b = sell(S); S.close('Ana', 700);
+  eq(outOf('16oz dabba'), ['2', '2']);
+  eq(S.refund(a.id), true); eq(outOf('16oz dabba'), ['2', '2']);
+  eq(S.refund(b.id, true), true); eq([outOf('16oz dabba'), outOf('Flat lids')], [['1', '1'], ['1', '1']]);
+});
+test('a number typed over OUT stays, and the sales number is kept beside it', function () {
+  var S = boot(); S.start(500, 'Ana'); sell(S); sell(S); sell(S); S.close('Ana', 700);
+  var db = JSON.parse(store[KEY]); db.days[global.MBDailyInv.today()].bar.rows['16oz dabba'].u = '5'; store[KEY] = JSON.stringify(db);   // counted 5 by hand
+  S.start(500, 'Ben'); sell(S); S.close('Ben', 700);
+  eq(outOf('16oz dabba'), ['5', '4']);                     // still 5, sales now say 4
+  eq(outOf('Flat lids'), ['4', '4']);                      // untouched OUT keeps following the sales
+});
+test('OUT typed before the shift closed is not added to', function () {
+  var S = boot({ marinabays_dailyinv_v1: { v: 2, sheets: {}, days: {} } }); var d = global.MBDailyInv.today(); var db = JSON.parse(store[KEY]);
+  db.days[d] = { bar: { staff: '', rows: { '16oz dabba': { o: '', i: '', u: '3', b: '' } } } }; store[KEY] = JSON.stringify(db);
+  S.start(500, 'Ana'); sell(S); sell(S); S.close('Ana', 700);
+  eq(outOf('16oz dabba'), ['3', '2']);
+});
+test('OI, IN and the opening count of a row are never touched', function () {
+  var S = boot(); var d = global.MBDailyInv.today(), db = { v: 2, sheets: {}, days: {} };
+  db.days[d] = { bar: { staff: 'Mia', rows: { 'Flat lids': { o: '10', i: '5', u: '', b: '' } } } }; store[KEY] = JSON.stringify(db);
+  S.start(500, 'Ana'); sell(S); S.close('Ana', 600);
+  var r = barRows()['Flat lids']; eq([r.o, r.i, r.u, r.a], ['10', '5', '1', '1']); eq(JSON.parse(store[KEY]).days[d].bar.staff, 'Mia');
+});
+test('deleting the shift takes its cups and lids off again', function () {
+  var S = boot(); S.start(500, 'Ana'); sell(S); sell(S); S.close('Ana', 700); eq(outOf('16oz dabba'), ['2', '2']);
+  eq(S.deleteShift(1), true); eq(outOf('16oz dabba'), ['', undefined]);
+});
+test('an item that is not on the Bar list is skipped', function () {
+  var S = boot({ marinabays_dailyinv_v1: { v: 2, sheets: { bar: '# Cups\n16oz Dabba' }, days: {} } }); S.start(500, 'Ana'); sell(S); S.close('Ana', 600);
+  eq(Object.keys(barRows()), ['16oz Dabba']);              // the list's own spelling is used, Flat lids is not on it
+});
+test('sales of another day go to that day', function () {
+  var S = boot(); S.start(500, 'Ana'); var s = sell(S); s.t = Date.now() - 3 * 86400000; S.saveSales(); S.close('Ana', 600);
+  var d3 = global.MBDailyInv.addDays(global.MBDailyInv.today(), -3);
+  eq(barRows(d3)['16oz dabba'] && barRows(d3)['16oz dabba'].u, '1'); eq(outOf('16oz dabba'), null);
+});
+test('the standalone app data is copied in once when the new key is empty', function () {
+  boot({ cafe_inventory_v1: { v: 2, sheets: { bar: '# A\nBeans' }, days: { '2026-11-01': { bar: { staff: 'Z', rows: {} } } } } });
+  eq(global.MBDailyInv.adoptLegacy(), true); eq(JSON.parse(store[KEY]).days['2026-11-01'].bar.staff, 'Z');
+  eq(global.MBDailyInv.adoptLegacy(), false);
 });
 
 var fail = 0;

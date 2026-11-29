@@ -59,6 +59,7 @@
   .catbar { padding: 8px 16px 10px; border-bottom: 1px solid var(--line); }
   .catsel { width: 100%; height: 44px; border: 1.5px solid #c9c1b5; border-radius: 6px; padding: 0 10px; font: inherit; font-size: 15px; background: #fff; color: var(--ink); }
   .catsel:focus { outline: none; border-color: var(--teal); }
+  .sect.dv { border-top: 2px dashed #c9c1b5; margin-top: 4px; }
   .otype { padding: 10px 16px; border-bottom: 1px solid var(--line); }
   .otype .seg2 button { flex: 1; }
 </style>
@@ -95,7 +96,7 @@
 <script src="../../shared/js/storage-guard.js"></script>
 <script src="../../shared/js/money.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
-<script src="../../shared/js/inv-log.js"></script>
+<script src="../../shared/js/daily-inv.js"></script>
 <script src="../../shared/js/guard.js"></script>
 <script src="../../shared/js/pos-config.js"></script>
 <script src="barcodes.js"></script>
@@ -393,8 +394,8 @@
     if (fixing) h += '<div class="help2">Correcting ' + esc(fixing.label) + '. The old order is refunded when you complete this one.' +
       (fixing.disc ? ' Item discounts are kept. Enter the order discount again (' + D.pesoShort(fixing.disc) + ') if it still applies.' : '') + '</div>';
     if (!cart.length) h += '<div class="empty">The order is empty.' + (held.length ? '<br><button class="text-btn" id="openHeld" style="min-height:44px">Held orders (' + held.length + ')</button>' : '') + '</div>';
-    cart.forEach(function (l, i) {
-      var meta = [];
+    var rowAt = function (i) {
+      var l = cart[i], h = '', meta = [];
       if (l.opt) meta.push(l.opt);
       (l.addons || []).forEach(function (a) { meta.push('+ ' + a.n); });
       var dC = lineDiscC(l);
@@ -404,7 +405,13 @@
         (dC ? '<div class="meta">' + esc(ldText(l)) + ' &minus;' + D.pesoShort(MM.fromC(dC)) + '</div>' : '') +
         '<div class="l3"><div class="stepper"><button data-l="' + i + '" data-d="-1" aria-label="Fewer">&minus;</button><b class="num">' + esc(l.qty) +
         '</b><button data-l="' + i + '" data-d="1" aria-label="More">+</button></div><span class="meta num">' + D.pesoShort(lineUnit(l)) + ' each</span></div><div class="l4"><button class="text-btn" data-ld="' + i + '">' + (l.ld ? 'Edit discount' : 'Discount') + '</button><button class="text-btn danger" data-rmb="' + i + '">Remove</button></div></div></div>';
-    });
+      return h;
+    };
+    // food first, a dashed line, then drinks (the headings only show when the order has both)
+    var foodIx = [], drinkIx = [];
+    cart.forEach(function (l, i) { (S.isDrink(l) ? drinkIx : foodIx).push(i); });
+    if (foodIx.length && drinkIx.length) h += '<div class="sect">Food</div>' + foodIx.map(rowAt).join('') + '<div class="sect dv">Drinks</div>' + drinkIx.map(rowAt).join('');
+    else h += cart.map(function (l, i) { return rowAt(i); }).join('');
     h += '</div>';
     if (cart.length) {
       h += '<div class="totalrow"><span>Total</span><span class="num">' + D.pesoShort(cartNet()) + '</span></div>';
@@ -736,16 +743,20 @@
     mode = 'ord'; hId = id;
     var h = '<div class="sh-head"><button class="icon-btn" data-hback aria-label="Back">&#8249;</button><div class="t"><b>' + esc(saleLabel(s)) + '</b><span>' + esc(S.fmtDT(s.t)) + ' · ' + esc(S.typeText(s.type)) +
       (s.ref ? ' · Refunded' : '') + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
-    s.lines.forEach(function (l) {
+    var lineAt = function (l) {
       var unit = l.price; (l.addons || []).forEach(function (a) { unit += a.p; });
       var meta = []; if (l.opt) meta.push(l.opt); (l.addons || []).forEach(function (a) { meta.push('+ ' + a.n); });
       h += '<div class="line"><div class="l1"><b>' + esc(l.qty) + ' x ' + esc(l.name) + '</b><span class="num">' + D.pesoShort(unit * l.qty) + '</span></div>' +
         (meta.length ? '<div class="meta">' + esc(meta.join(', ')) + '</div>' : '') + (l.note ? '<div class="meta"><i>' + esc(l.note) + '</i></div>' : '') +
         (l.disc ? '<div class="meta">' + esc(l.dn || 'Discount') + ' &minus;' + D.pesoShort(l.disc) + '</div>' : '') + '</div>';
-    });
+    };
+    var sp = S.splitLines(s.lines);
+    if (sp.food.length && sp.drinks.length) h += '<div class="sect">Food</div>' + sp.food.map(lineAt).join('') + '<div class="sect dv">Drinks</div>' + sp.drinks.map(lineAt).join('');
+    else h += s.lines.map(lineAt).join('');
     if (s.disc) h += '<div class="line"><div class="l1"><span>Discount</span><span class="num">-' + D.pesoShort(s.disc) + '</span></div></div>';
     h += '<div class="totalrow"><span>Total</span><span class="num">' + money(s.net) + '</span></div>' +
-      '<div class="help2">' + payText(s) + (s.emp ? ' · ' + esc(s.emp) : '') + (s.fix ? ' · Correction of an earlier order' : '') + '</div></div>';
+      '<div class="help2">' + payText(s) + (s.emp ? ' · ' + esc(s.emp) : '') + (s.fix ? ' · Correction of an earlier order' : '') + '</div>' +
+      (s.bp || s.tb || s.own || s.cust ? '<div class="help2">' + [s.bp ? 'Beeper ' + esc(s.bp) : '', s.tb ? 'Table ' + esc(s.tb) : '', s.cust ? 'Customer: ' + esc(s.cust) : '', s.own ? "Owner's order" : ''].filter(Boolean).join(' · ') + '</div>' : '') + '</div>';
     h += '<div class="sh-foot">' + (s.ref ? '' : '<button class="text-btn danger" id="ordRefund">Refund</button><button class="secondary" id="ordFix">Correct</button>') +
       (S.current() && s.shift === S.current().no ? '<button class="text-btn danger" id="ordDel">Delete</button>' : '') +
       '<button class="primary" id="ordPrint">Print receipt</button></div>';
@@ -761,7 +772,7 @@
                ld: l.disc && l.dk ? { kind: l.dk, value: l.dv, id: l.di || '', name: l.dn || '', reason: l.dr || '' } : undefined };
     });
     var lineSum = 0; s.lines.forEach(function (l) { lineSum += l.disc || 0; });
-    setCust(s.cust || ''); setType(s.type); fixing = { id: s.id, label: saleLabel(s), disc: S.r2(Math.max(0, (s.disc || 0) - lineSum)) };
+    setCust(s.cust || ''); setType(s.type); fixing = { id: s.id, label: saleLabel(s), bp: s.bp || 0, tb: s.tb || 0, own: !!s.own, disc: S.r2(Math.max(0, (s.disc || 0) - lineSum)) };
     saveCart(); closeSheet(); paintBar();
     D.toast('Order loaded. Change it, then charge.');
     if (!WIDE.matches) { mode = 'cart'; renderCart(); openSheet(); }

@@ -67,7 +67,10 @@
       <div class="frow" id="devRow"><label>Printer</label><span class="devname" id="devName"></span><button class="devbtn" id="pairBtn">Choose</button><button class="devbtn ml6" id="unpairBtn">Unpair</button></div>
       <p class="help" id="typeHelp"></p>
       <div class="frow"><label for="fWidth">Paper width</label>
-        <select class="field" id="fWidth"><option value="58">58 mm</option><option value="80">80 mm</option></select></div>
+        <select class="field" id="fWidth"></select></div>
+      <div class="frow" id="alignRow"><label for="fAlign">Align on the paper</label>
+        <select class="field" id="fAlign"></select></div>
+      <p class="help" id="alignHelp">Used by the print dialog. Page sizes (A6, A5, A4, Letter) print the receipt as a column. Center puts it in the middle of the page.</p>
       <div class="frow"><label for="fCopies">Copies</label>
         <select class="field" id="fCopies"><option>1</option><option>2</option><option>3</option></select></div>
       <label class="check" id="cutRow"><input type="checkbox" id="fCut"> Cut paper after printing</label>
@@ -107,7 +110,7 @@
       <div class="block"><label for="rThanks">Thank you lines</label><small>One line per row, printed at the bottom.</small><textarea autocomplete="off" class="field" id="rThanks" rows="3" maxlength="160"></textarea></div>
       <div class="actions flush"><button class="text-btn" id="rReset" type="button">Reset POS details to the original</button></div>
       <div class="frow"><label for="pvWidth">Preview paper</label>
-        <select class="field" id="pvWidth"><option value="58">58 mm</option><option value="80">80 mm</option></select></div>
+        <select class="field" id="pvWidth"></select></div>
       <div class="sect">Preview (POS receipt)</div>
       <pre class="preview" id="preview"></pre>
     </section>
@@ -125,6 +128,7 @@
 <script src="../../shared/js/menu-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
+<script src="../../shared/js/daily-inv.js"></script>
 <script>
 (function () {
   var P = window.MBPrinter, S = P.state;
@@ -158,7 +162,7 @@
     var h = '';
     S.printers.forEach(function (p) {
       h += '<button class="prow" data-id="' + esc(p.id) + '"><div class="what"><b>' + esc(p.name || 'Printer') + '</b><span>' +
-        esc(P.TYPES[p.type]) + (p.devName ? ' &middot; ' + esc(p.devName) : '') + ' &middot; ' + esc(p.width) + ' mm</span><span>' + esc(kindsText(p)) + '</span></div><i>&#8250;</i></button>';
+        esc(P.TYPES[p.type]) + (p.devName ? ' &middot; ' + esc(p.devName) : '') + ' &middot; ' + esc(P.paperOf(p.width).label) + '</span><span>' + esc(kindsText(p)) + '</span></div><i>&#8250;</i></button>';
     });
     $('plist').innerHTML = h || '<div class="empty">No printers yet. Add one to start printing receipts.</div>';
   }
@@ -175,12 +179,15 @@
     var h = '';
     Object.keys(P.TYPES).forEach(function (k) { h += '<option value="' + k + '">' + P.TYPES[k] + '</option>'; });
     $('fType').innerHTML = h;
+    var po = P.PAPERS.map(function (x) { return '<option value="' + x.id + '">' + x.label + '</option>'; }).join('');
+    $('fWidth').innerHTML = po; $('pvWidth').innerHTML = po; $('pvWidth').value = '80';
+    $('fAlign').innerHTML = Object.keys(P.ALIGNS).map(function (k) { return '<option value="' + k + '">' + P.ALIGNS[k] + '</option>'; }).join('');
   })();
   function openEdit(p, fresh) {
     ed = p; isNew = fresh;
     $('editTitle').textContent = fresh ? 'Add printer' : 'Edit printer';
     $('fName').value = p.name; $('fType').value = p.type;
-    $('fWidth').value = String(p.width); $('fCopies').value = String(p.copies);
+    $('fWidth').value = P.paperOf(p.width).id; $('fAlign').value = P.ALIGNS[p.align] ? p.align : 'center'; $('fCopies').value = String(p.copies);
     $('fCut').checked = !!p.cut;
     $('fDrawer').value = p.drawer || 'off'; $('fDrawerPin').value = String(p.drawerPin ? 1 : 0);
     $('kCounter').checked = p.kinds.indexOf('counter') !== -1;
@@ -198,6 +205,10 @@
     $('pairBtn').textContent = ed.devName ? 'Change' : 'Choose';
     $('unpairBtn').style.display = ed.devName ? '' : 'none';
     $('cutRow').style.display = t === 'dialog' ? 'none' : '';
+    $('alignRow').style.display = t === 'dialog' ? '' : 'none'; $('alignHelp').style.display = t === 'dialog' ? '' : 'none';
+    // page sizes only make sense in the print dialog
+    Array.prototype.forEach.call($('fWidth').options, function (o) { var pg = P.paperOf(o.value).page; o.disabled = !!pg && t !== 'dialog'; });
+    if (t !== 'dialog' && P.paperOf($('fWidth').value).page) $('fWidth').value = '80';
     ['drawerSect', 'drawerRow', 'drawerPinRow', 'drawerHelp'].forEach(function (i) { $(i).style.display = t === 'dialog' ? 'none' : ''; });
     var help = HELP[t], warn = false;
     if (!P.can[t]) { help = (t === 'rawbt' ? 'RawBT only works on Android phones.' : 'This browser cannot use this connection. Try Chrome.') + ' ' + help; warn = true; }
@@ -205,7 +216,9 @@
   }
   function readForm() {
     ed.name = $('fName').value.trim(); ed.type = $('fType').value;
-    ed.width = +$('fWidth').value === 80 ? 80 : 58; ed.copies = +$('fCopies').value || 1;
+    var pp = P.paperOf($('fWidth').value);
+    ed.width = pp.page ? pp.id : Number(pp.id);      // rolls are saved as a number (58, 76, 80, 112), pages as a name (a6, a5, a4, letter)
+    ed.align = P.ALIGNS[$('fAlign').value] ? $('fAlign').value : 'center'; ed.copies = +$('fCopies').value || 1;
     ed.cut = $('fCut').checked;
     ed.drawer = $('fDrawer').value; ed.drawerPin = +$('fDrawerPin').value ? 1 : 0;
     ed.kinds = [];
@@ -265,10 +278,11 @@
       { name: 'Iced Latte', qty: 2, price: 120, opt: '16 oz iced', addons: [{ n: 'Extra shot', p: 30 }] },
       { name: 'Blueberry Muffin', qty: 1, price: 95, note: 'Warm it up' }
     ],
+    q: 12, bp: 5, tb: 3,
     gross: 395, disc: 0, net: 395, pay: 'cash', tend: 500, change: 105
   };
   function sample(p) { window.MBShift.saleReceipt(p, sampleSale); }
-  function paintPreview() { $('preview').innerHTML = P.previewHtml(sample, +$('pvWidth').value); }
+  function paintPreview() { $('preview').innerHTML = P.previewHtml(sample, $('pvWidth').value); }
   function paintReceipt() {
     $('rLogo').checked = S.receipt.logo !== false;
     $('rShop').value = S.receipt.shop || ''; $('rDetails').value = S.receipt.details || ''; $('rFooter').value = S.receipt.footer || '';

@@ -7,7 +7,7 @@
 <script src="../../shared/js/security.js"></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
-<script src="../../shared/js/cloud.js" data-uses="sales,shifts,expenses,counter,inventory,menu,recipes,config,invlog"></script>
+<script src="../../shared/js/cloud.js" data-uses="sales,shifts,expenses,counter,menu,recipes,config"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="author" content="Marina Bay's Cafe">
 <meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
@@ -111,6 +111,7 @@
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/storage-guard.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
+<script src="../../shared/js/daily-inv.js"></script>
 <script src="../../shared/js/backup.js"></script>
 <script src="../../shared/js/checks.js"></script>
 <script>
@@ -134,7 +135,7 @@
     '<div class="st out"><small>Expenses today</small><b class="num">' + N(x.expCash + x.expOnline) + '</b></div>';
 
   // short lines on the tiles that tie the apps together
-  var inv = D.getInventory().items, out = inv.filter(function (i) { return i.qty === 0; }).length, menu = D.getMenu();
+  var menu = D.getMenu();
   $('tShift').textContent = cur ? 'Shift ' + cur.no + ' is open' : 'No shift open';
   var nChk = window.MBChecks ? MBChecks.count() : 0;
   if (nChk) { $('checkBar').hidden = false; $('checkBar').innerHTML = '<span>' + nChk + (nChk === 1 ? ' record' : ' records') + ' may not make sense</span><a href="../checks/">Review</a>'; $('tChk').textContent = nChk + ' to review'; }
@@ -145,8 +146,8 @@
   $('tCal').textContent = mo.net ? 'This month ' + N(mo.net) : 'Every day at a glance';
   $('tCount').textContent = x.counted ? 'Counted ' + N(x.counted) + ' today' : 'Count the cash drawer';
   $('tExp').textContent = x.expenses.length ? x.expenses.length + (x.expenses.length === 1 ? ' expense today' : ' expenses today') : 'Record what was spent';
-  $('tInv').textContent = inv.length + ' items' + (out ? ', ' + out + ' at zero' : '');
-  if (out && inv.length && out === inv.length) $('tInv').textContent = inv.length + ' items, ready to count';
+  var invN = window.MBDailyInv ? MBDailyInv.summary(today).done : 0;
+  $('tInv').textContent = invN ? invN + (invN === 1 ? ' item counted today' : ' items counted today') : 'Daily count sheets';
   $('tRec').textContent = D.getRecipes().recipes.length ? D.getRecipes().recipes.length + ' recipes' : 'Ingredients and cost';
   $('tMenu').textContent = menu.items.length + ' items in ' + menu.categories.length + ' sections';
 

@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. */
-var CACHE = 'mbc-v43';
+var CACHE = 'mbc-v45';
 /* Old page addresses (before the move into folders) and where they are now. Installed apps and bookmarks keep working. */
 var LEGACY = {
   "pos.html": "apps/pos/",
@@ -60,7 +60,28 @@ var FILES = [
   './shared/js/pos-config.js',
   './apps/pos/barcodes.js',
   './apps/pos/charge.js',
-  './shared/js/inv-log.js',
+  './shared/js/daily-inv.js',
+  './apps/inventory/css/inventory.css',
+  './apps/inventory/css/tokens.css',
+  './apps/inventory/js/app.js',
+  './apps/inventory/js/config.js',
+  './apps/inventory/js/core/actions.js',
+  './apps/inventory/js/core/ledger.js',
+  './apps/inventory/js/core/parse.js',
+  './apps/inventory/js/core/store.js',
+  './apps/inventory/js/data/seed.js',
+  './apps/inventory/js/export/download.js',
+  './apps/inventory/js/export/pdf.js',
+  './apps/inventory/js/export/text.js',
+  './apps/inventory/js/lib/dates.js',
+  './apps/inventory/js/lib/dom.js',
+  './apps/inventory/js/lib/load-script.js',
+  './apps/inventory/js/lib/num.js',
+  './apps/inventory/js/main.js',
+  './apps/inventory/js/ui/datebar.js',
+  './apps/inventory/js/views/count.js',
+  './apps/inventory/js/views/output.js',
+  './apps/inventory/js/views/setup.js',
   './apps/settings/',
   './shared/js/app-data.js',
   './shared/js/menu-default.js',

@@ -7,6 +7,11 @@
     var D = window.MBData, esc = D.esc, S = window.MBShift, MM = window.MBMoney, $ = ctx.$, money = ctx.money, CFG = ctx.CFG;
     var PAY_KEY = 'marinabays_lastpay_v1';
     var pay = null, lastSale = null, charging = false;
+    /* Big money safety. Typed amounts are read with amt(): a number, never below 0, never above MAXAMT (so a slip of the finger like 5000000 is caught,
+       not saved). Large orders and large change ask "is this right?" before the sale is saved. */
+    var MAXAMT = 9999999.99, BIG_SALE = 20000, BIG_CHANGE = 5000;
+    function amt(v) { var n = parseFloat(v); return isFinite(n) && n > 0 ? Math.min(MAXAMT, Math.round(n * 100) / 100) : 0; }
+    function badAmt(v) { if (v === undefined || v === '' || v === null) return false; var n = parseFloat(v); return !isFinite(n) || n < 0 || n > MAXAMT; }
     function lastMethod() { try { return localStorage.getItem(PAY_KEY) || 'cash'; } catch (e) { return 'cash'; } }
     function rememberMethod(id) { try { localStorage.setItem(PAY_KEY, id); } catch (e) {} }
     function isIdDisc(id) { return id === 'pwd' || id === 'senior'; }
@@ -39,7 +44,7 @@
         presets.push({ id: id, name: pr.name, pct: pr.pct, scope: (sc === 'all' || !cart[sc]) ? 'all' : +sc });
       });
       var ex = vatExempt(cfg, presets); presets = ex.presets;
-      var v = pay.od ? (parseFloat(pay.disc) || 0) : 0;
+      var v = pay.od ? amt(pay.disc) : 0;
       // line discounts first, then the toggles and the "Other discount" on what is left (see MBMoney.orderDiscount)
       var od = MM.orderDiscount({ lines: cart.map(function (l) { return { totalC: MM.toC(ctx.lineTotal(l)), ld: l.ld || null }; }), presets: presets,
         manual: v > 0 ? { kind: pay.dt === 'pct' ? 'pct' : 'peso', value: v } : null, rules: { stack: !(cfg.discRules && cfg.discRules.stack === false) } });
@@ -53,7 +58,7 @@
       }
       var net = S.r2(gross - d), nonCash = 0, cashIn = null, amts = {};
       cfg.methods.forEach(function (m) {
-        var raw = pay.amt[m.id], a = parseFloat(raw) || 0;
+        var raw = pay.amt[m.id], a = amt(raw);
         if (!pay.split) {          // one method takes the whole amount
           if (m.id === 'cash') cashIn = (pay.method === 'cash' && raw !== undefined && raw !== '') ? a : null;
           else if (m.id === pay.method) { amts[m.id] = net; nonCash += net; }
@@ -63,7 +68,8 @@
       });
       nonCash = S.r2(nonCash);
       var cashDue = S.r2(Math.max(0, net - nonCash)), tend = cashIn === null ? cashDue : cashIn;
-      return { gross: gross, d: d, net: net, vat: vat, recs: recs, lineDisc: lineDisc, nonCash: nonCash, amts: amts, cashDue: cashDue, tend: tend, change: S.r2(tend - cashDue), over: nonCash > net + 0.004 };
+      var bad = badAmt(pay.od ? pay.disc : '') || cfg.methods.some(function (m) { return badAmt(pay.amt[m.id]); });
+      return { bad: bad, gross: gross, d: d, net: net, vat: vat, recs: recs, lineDisc: lineDisc, nonCash: nonCash, amts: amts, cashDue: cashDue, tend: tend, change: S.r2(tend - cashDue), over: nonCash > net + 0.004 };
     }
     // names of the PWD / Senior discounts that still miss the name or ID number on the ID
     function idMissing() {
@@ -75,12 +81,30 @@
       });
       return miss;
     }
+    // the e-wallet the Owner button pays with: the one called ewallet, else the first method that is not cash
+    function ownerMethod() {
+      var ms = CFG().methods;
+      return ms.filter(function (m) { return m.id === 'ewallet'; })[0] || ms.filter(function (m) { return m.id !== 'cash'; })[0] || null;
+    }
+    function toggleOwner() {
+      var om = ownerMethod(); if (!om) { D.toast('Add an e-wallet in Settings first'); return; }
+      if (pay.owner) {            // off: back to how it was paid before
+        pay.owner = false;
+        if (pay.prev) { pay.method = pay.prev.method; pay.split = pay.prev.split; pay.amt = pay.prev.amt; }
+      } else {
+        pay.prev = { method: pay.method, split: pay.split, amt: pay.amt };
+        pay.owner = true; pay.method = om.id; pay.split = false; pay.amt = {};
+      }
+      renderPay();
+    }
     function openCharge() {
       if (!ctx.cart().length) return;
       if (!S.current()) { openStart(); return; }
       var cfg = CFG(), m = lastMethod();
       if (!cfg.methods.some(function (x) { return x.id === m; })) m = 'cash';
-      pay = { dt: 'peso', od: false, disc: '', dsel: {}, amt: {}, ids: {}, ref: {}, method: m, split: false };
+      pay = { dt: 'peso', od: false, disc: '', dsel: {}, amt: {}, ids: {}, ref: {}, method: m, split: false, owner: false };
+      var fx = ctx.fixing(), om = ownerMethod();
+      if (fx && fx.own && om) { pay.prev = { method: m, split: false, amt: {} }; pay.owner = true; pay.method = om.id; }
       ctx.setMode('pay'); renderPay(); ctx.openSheet();
     }
     function renderPay() {
@@ -119,13 +143,16 @@
       cfg.methods.forEach(function (m) {
         var isCash = m.id === 'cash';
         if (pay.split || (isCash && pay.method === 'cash')) h += '<div class="frow"><label for="pm-' + esc(m.id) + '">' + esc(m.name) + (isCash ? ' received' : '') + '</label>' +
-          '<input class="field num" id="pm-' + esc(m.id) + '" data-pm="' + esc(m.id) + '" type="number" inputmode="decimal" min="0" step="0.01" placeholder="' + (isCash ? (pay.split ? 'Rest' : 'Exact') : '0') + '" value="' + esc(pay.amt[m.id] === undefined ? '' : pay.amt[m.id]) + '">' +
+          '<input class="field num" id="pm-' + esc(m.id) + '" data-pm="' + esc(m.id) + '" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" placeholder="' + (isCash ? (pay.split ? 'Rest' : 'Exact') : '0') + '" value="' + esc(pay.amt[m.id] === undefined ? '' : pay.amt[m.id]) + '">' +
           (isCash ? '' : '<button class="text-btn" data-rest="' + esc(m.id) + '">Rest</button>') + '</div>';
         if (!isCash) h += refRow(m);
       });
       if (pay.split) h += '<div class="pad"><button class="text-btn" data-split="0">Single payment</button></div>';
       if (cash) h += '<div class="quick"><button data-qc="exact">Exact</button><button data-qc="100">100</button><button data-qc="200">200</button><button data-qc="500">500</button><button data-qc="1000">1,000</button></div>';
       if (cash) h += '<div class="totalrow"><span id="chgLabel">Change</span><span class="num" id="payChange"></span></div>';
+      h += '<div class="err" id="amtErr" role="alert" hidden></div>';
+      if (ownerMethod()) h += '<div class="ownrow"><button type="button" class="ownbtn' + (pay.owner ? ' on' : '') + '" data-own="1" aria-pressed="' + !!pay.owner + '">' + (pay.owner ? '&#10003; ' : '') + 'Owner\'s order</button>' +
+        (pay.owner ? '<span class="ownnote">Paid by ' + esc(ownerMethod().name) + '. The name on the order stays the customer name.</span>' : '') + '</div>';
       h += '</div><div class="sh-foot"><button class="text-btn" data-close>Cancel</button><button class="primary" id="payGo"></button></div>';
       $('sheet').innerHTML = h; refreshPay();
       var f = $('pm-cash') || $('sheet').querySelector('input[type=text], input[type=number]'); if (f) f.focus();
@@ -150,7 +177,8 @@
       var miss = idMissing(), er = $('idErr');
       er.hidden = !miss.length; er.textContent = miss.length ? 'Enter the name and ID number for ' + miss.join(' and ') + '.' : '';
       $('payNet').textContent = money(n.net); $('payDiscAmt').textContent = n.d ? '-' + money(n.d) : '₱0.00';
-      $('payGo').textContent = 'Charge ' + D.pesoShort(n.net) + ' · ' + methodLabel(); $('payGo').disabled = miss.length > 0;
+      var ae = $('amtErr'); if (ae) { ae.hidden = !n.bad; ae.textContent = n.bad ? 'An amount is not allowed. Use 0 up to ' + D.pesoShort(MAXAMT) + '.' : ''; }
+      $('payGo').textContent = 'Charge ' + D.pesoShort(n.net) + ' · ' + methodLabel(); $('payGo').disabled = miss.length > 0 || n.bad;
       var short = n.tend < n.cashDue, cl = $('chgLabel');
       if (cl) {
         cl.textContent = n.over ? 'Over by' : short ? 'Still needed' : 'Change';
@@ -166,10 +194,54 @@
       if (c > 0 || !parts.length) parts.unshift('Cash ' + money(s.tend) + (s.change ? ' (change ' + money(s.change) + ')' : ''));
       return parts.join(' + ');
     }
+    /* Beeper and table pop-up, shown after Charge is pressed and before the sale goes out. Big buttons, tap a number again to un-pick it.
+       Resolves { action: 'ok' | 'skip' | 'back', bp, tb }. The X and Skip carry on without numbers; Back returns to the Charge sheet. */
+    function askTags(tg, preset) {
+      return new Promise(function (resolve) {
+        var bp = preset && tg.beeper.indexOf(preset.bp) !== -1 ? preset.bp : 0, tb = preset && tg.table.indexOf(preset.tb) !== -1 ? preset.tb : 0;
+        var d = document.createElement('div');
+        d.className = 'mdl tgdlg'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Beeper and table number');
+        function grid(kind, list, cur) {
+          return list.map(function (n) { return '<button type="button" class="tgnum' + (n === cur ? ' on' : '') + '" data-tgk="' + kind + '" data-tgn="' + n + '" aria-pressed="' + (n === cur) + '">' + n + '</button>'; }).join('');
+        }
+        function paint() {
+          d.innerHTML = '<div class="mdl-box tg-box"><div class="tg-head"><b class="mdl-t">Before it goes out</b><button type="button" class="icon-btn" data-tgskip aria-label="Close, no numbers">&times;</button></div>' +
+            (tg.beeper.length ? '<div class="tg-sec">Beeper number</div><div class="tg-grid">' + grid('bp', tg.beeper, bp) + '</div>' : '') +
+            (tg.table.length ? '<div class="tg-sec">Table number</div><div class="tg-grid">' + grid('tb', tg.table, tb) + '</div>' : '') +
+            '<div class="mdl-btns"><button type="button" class="secondary" data-tgback>Back</button><button type="button" class="secondary" data-tgskip>Skip</button>' +
+            '<button type="button" class="primary" data-tgok>' + (bp || tb ? 'Done' : 'Continue') + '</button></div></div>';
+        }
+        function done(a) { d.removeEventListener('click', click); d.removeEventListener('keydown', key); d.remove(); resolve({ action: a, bp: a === 'ok' ? bp : 0, tb: a === 'ok' ? tb : 0 }); }
+        function click(e) {
+          var b = e.target.closest('button'); if (!b) return;
+          if (b.hasAttribute('data-tgnum') || b.hasAttribute('data-tgn')) {
+            var k = b.getAttribute('data-tgk'), n = +b.getAttribute('data-tgn');
+            if (k === 'bp') bp = bp === n ? 0 : n; else tb = tb === n ? 0 : n;
+            paint(); return;
+          }
+          if (b.hasAttribute('data-tgok')) done('ok');
+          else if (b.hasAttribute('data-tgskip')) done('skip');
+          else if (b.hasAttribute('data-tgback')) done('back');
+        }
+        function key(e) { if (e.key === 'Escape') { e.preventDefault(); done('skip'); } else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); done('ok'); } }
+        paint(); document.body.appendChild(d);
+        d.addEventListener('click', click); d.addEventListener('keydown', key);
+        var f = d.querySelector('[data-tgok]'); if (f) f.focus();
+      });
+    }
+    // one short note when the phone is getting full, at most every 30 minutes
+    function storageNudge() {
+      try {
+        if (!window.MBStorage) return;
+        var u = window.MBStorage.usage(), last = Number(sessionStorage.getItem('mb_nudge') || 0);
+        if (u.pct >= 80 && Date.now() - last > 1800000) { sessionStorage.setItem('mb_nudge', String(Date.now())); D.toast('Storage is ' + u.pct + '% full. Save a backup in Data soon.'); }
+      } catch (e) {}
+    }
     async function completeSale() {
       if (charging) return;
       var cfg = CFG(), n = payNums(), cart = ctx.cart();
       if (idMissing().length) return;        // the error under the discounts says what is missing
+      if (n.bad) { D.toast('An amount is not allowed'); return; }
       if (n.over) { D.toast('Non-cash amounts are more than the total'); return; }
       if (n.tend < n.cashDue) { D.toast('Cash received is less than the amount due'); return; }
       var ids = [];
@@ -186,19 +258,33 @@
           if (!g.ok) return;
           why = g.reason;
         }
+        // large money: ask once more before the sale is saved
+        if (n.change >= BIG_CHANGE || (n.cashDue > 0 && n.change >= 1000 && n.tend >= n.cashDue * 10)) {
+          if (!(await S.ask('Cash received ' + money(n.tend) + ', amount due ' + money(n.cashDue) + ', change ' + money(n.change) + '.', 'Yes, charge', 'Large change. Is this right?'))) return;
+        }
+        if (n.net >= BIG_SALE) {
+          if (!(await S.ask('This order is ' + money(n.net) + '.', 'Yes, charge', 'Large order. Is this right?'))) return;
+        }
+        // beeper and table number
+        var tg = { bp: 0, tb: 0 }, tcfg = cfg.tags || {};
+        if (tcfg.ask && ((tcfg.beeper || []).length || (tcfg.table || []).length)) {
+          var fx0 = ctx.fixing(), got = await askTags({ beeper: tcfg.beeper || [], table: tcfg.table || [] }, fx0 ? { bp: fx0.bp, tb: fx0.tb } : null);
+          if (got.action === 'back') return;
+          tg = got;
+        }
         var splits = cfg.methods.map(function (m) {
           var amt = n.amts[m.id] || 0;
           return { id: m.id, name: m.name, cash: m.id === 'cash', amt: m.id === 'cash' ? n.tend : amt, ref: (m.id === 'cash' || !(amt > 0)) ? '' : String(pay.ref[m.id] || '').trim() };
         });
         var fixing = ctx.fixing(), removed = ctx.removed();
-        var sale = S.makeSale(cart, { disc: n.d, discs: n.recs, lineDisc: n.lineDisc, splits: splits, type: ctx.orderType(), cust: ctx.cust(), ids: ids, vat: n.vat });
+        var sale = S.makeSale(cart, { disc: n.d, discs: n.recs, lineDisc: n.lineDisc, splits: splits, type: ctx.orderType(), cust: ctx.cust(), ids: ids, vat: n.vat, bp: tg.bp, tb: tg.tb, own: pay.owner });
         if (fixing) sale.fix = fixing.id;
         if (removed.length) sale.removed = removed.slice(0, 30);     // items taken out of the order before it was paid
-        if (!S.addSale(sale)) { D.toast('Could not save the sale. Storage may be full.'); return; }
+        if (!S.addSale(sale)) { D.toast('Could not save the sale. The phone storage is full. The order is still here. Save a backup in Data and free some space.'); return; }
         if (manual) MBGuard.log('Manual discount', (sale.rno || 'Order ' + sale.n) + ' · discount ' + money(n.d) + ' of ' + money(n.gross), why);
         sale.lines.forEach(function (l) { if (l.disc && !l.di) MBGuard.log('Manual discount', (sale.rno || 'Order ' + sale.n) + ' · ' + l.name + ' · -' + money(l.disc), l.dr || ''); });
         if (fixing && !S.refund(fixing.id, true)) D.toast('New order saved, but the old one could not be refunded. Refund it in Orders.');
-        lastSale = sale; ctx.finishOrder();
+        lastSale = sale; ctx.finishOrder(); storageNudge();
         ctx.setMode('done'); renderDone();
         var cash = S.cashOf(sale) > 0;
         if (cfg.autoPrint) {
@@ -211,7 +297,7 @@
     function renderDone() {
       var s = lastSale;
       var h = '<div class="sh-head"><div class="t"><b>Sale saved</b><span>Order ' + esc(s.n) + ' · Shift ' + s.shift + ' · ' + S.typeText(s.type) + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">' +
-        '<div class="big num">' + money(s.net) + '</div><div class="bigsub">' + esc(payText(s)) + (s.disc ? ' · Discount ' + money(s.disc) : '') + '</div></div>' +
+        '<div class="big num">' + money(s.net) + '</div>' + (s.bp || s.tb ? '<div class="bigsub"><b>' + [s.bp ? 'Beeper ' + esc(s.bp) : '', s.tb ? 'Table ' + esc(s.tb) : ''].filter(Boolean).join(' · ') + '</b></div>' : '') + '<div class="bigsub">' + esc(payText(s)) + (s.disc ? ' · Discount ' + money(s.disc) : '') + '</div></div>' +
         '<div class="sh-foot"><button class="secondary" id="printSale">Print again</button><button class="primary" data-close>New order</button></div>';
       $('sheet').innerHTML = h;
     }
@@ -241,9 +327,11 @@
       var t = e.target, mode = ctx.mode();
       if (mode === 'pay') {
         var dt = t.closest('button[data-dt]'); if (dt) { pay.dt = dt.getAttribute('data-dt'); renderPay(); return; }
-        var mt = t.closest('button[data-meth]'); if (mt) { pay.method = mt.getAttribute('data-meth'); pay.amt = {}; rememberMethod(pay.method); renderPay(); return; }
+        var mt = t.closest('button[data-meth]'); if (mt) { pay.method = mt.getAttribute('data-meth'); pay.amt = {}; pay.owner = false; rememberMethod(pay.method); renderPay(); return; }
+        if (t.closest('button[data-own]')) { toggleOwner(); return; }
         var sp = t.closest('button[data-split]');
         if (sp) {
+          pay.owner = false;
           if (sp.getAttribute('data-split') === '1') { var cur = payNums(); pay.amt = {}; if (pay.method !== 'cash') pay.amt[pay.method] = String(cur.net); pay.split = true; }
           else { pay.amt = {}; pay.split = false; }
           renderPay(); return;

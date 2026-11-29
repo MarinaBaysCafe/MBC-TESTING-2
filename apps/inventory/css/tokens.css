@@ -1,0 +1,44 @@
+/* Palette taken from the logo: sea teal #104050, latte #987850, espresso. */
+.inv-app {
+  --inv-bg: #eef2f1;
+  --inv-surface: #ffffff;
+  --inv-surface-2: #e3ebea;
+  --inv-line: #d0dcda;
+  --inv-ink: #12262d;
+  --inv-muted: #566b71;
+  --inv-primary: #104050;
+  --inv-on-primary: #ffffff;
+  --inv-primary-soft: #dcebee;
+  --inv-latte: #987850;
+  --inv-latte-ink: #7a5c36;
+  --inv-field-bg: #fbf7ef;
+  --inv-field-line: #d8c3a0;
+  --inv-danger: #b3421f;
+  --inv-danger-soft: #fbe9e2;
+  --inv-bar: #104050;
+  --inv-on-bar: #ffffff;
+  --inv-nav-h: 64px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  .inv-app:not([data-inv-theme="light"]) {
+    --inv-bg: #0c1a1f; --inv-surface: #13262d; --inv-surface-2: #1b343d; --inv-line: #28444e;
+    --inv-ink: #e8f1f0; --inv-muted: #95acb2;
+    --inv-primary: #7cc4d6; --inv-on-primary: #0b222a; --inv-primary-soft: #19414d;
+    --inv-latte: #c9a577; --inv-latte-ink: #d4b384;
+    --inv-field-bg: #1c2c2e; --inv-field-line: #6a5638;
+    --inv-danger: #ff9a7d; --inv-danger-soft: #3a211a;
+    --inv-bar: #0f3340; --inv-on-bar: #ffffff;
+    color-scheme: dark;
+  }
+}
+.inv-app[data-inv-theme="dark"] {
+  --inv-bg: #0c1a1f; --inv-surface: #13262d; --inv-surface-2: #1b343d; --inv-line: #28444e;
+  --inv-ink: #e8f1f0; --inv-muted: #95acb2;
+  --inv-primary: #7cc4d6; --inv-on-primary: #0b222a; --inv-primary-soft: #19414d;
+  --inv-latte: #c9a577; --inv-latte-ink: #d4b384;
+  --inv-field-bg: #1c2c2e; --inv-field-line: #6a5638;
+  --inv-danger: #ff9a7d; --inv-danger-soft: #3a211a;
+  --inv-bar: #0f3340; --inv-on-bar: #ffffff;
+  color-scheme: dark;
+}

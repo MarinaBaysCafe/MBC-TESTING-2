@@ -50,7 +50,7 @@
     <label class="check"><input type="checkbox" id="rSales" checked> Sales and shifts (shift numbers start again at 1)</label>
     <label class="check"><input type="checkbox" id="rCounter" checked> Money counter counts</label>
     <label class="check"><input type="checkbox" id="rExp" checked> Expenses</label>
-    <label class="check"><input type="checkbox" id="rInv" checked> Inventory amounts (every item goes to 0)</label>
+    <label class="check"><input type="checkbox" id="rInv" checked> Inventory counts (every day's count is cleared, the item lists stay)</label>
     <label class="check"><input type="checkbox" id="rRec"> Recipes (deletes all of them)</label>
     <label class="check"><input type="checkbox" id="rMenu"> Menu (back to the starting menu and prices)</label>
     <p class="warn" id="syncWarn" hidden>You are signed in to cloud sync. Resetting here also clears the same data on every other device.</p>
@@ -66,6 +66,7 @@
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/storage-guard.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
+<script src="../../shared/js/daily-inv.js"></script>
 <script src="../../shared/js/backup.js"></script>
 <script>
 (function () {
@@ -76,10 +77,10 @@
   var protectedText = 'checking...';
   if (window.MBStorage) MBStorage.persist().then(function (p) { protectedText = p === true ? 'Yes' : (p === false ? 'No. Install the app to the home screen to help' : 'Not known on this browser'); paintStats(); });
   function paintStats() {
-    var inv = D.getInventory().items, m = D.getMenu(), idx = S.index(), days = Object.keys(idx).length;
+    var m = D.getMenu(), idx = S.index(), days = Object.keys(idx).length, ist = window.MBDailyInv ? MBDailyInv.stats() : { days: 0 };
     var rows = [
       ['Menu', m.items.length + ' items in ' + m.categories.length + ' sections'],
-      ['Inventory', inv.length + ' items, ' + inv.filter(function (i) { return i.qty; }).length + ' with stock'],
+      ['Inventory', ist.days + (ist.days === 1 ? ' day counted' : ' days counted')],
       ['Recipes', D.getRecipes().recipes.length + ''],
       ['Sales', S.sales().length + ' orders'],
       ['Shifts', S.shifts().hist.length + ' closed' + (S.current() ? ', 1 open' : '')],
@@ -141,7 +142,7 @@
       ex.days = {}; localStorage.setItem(KEYS.expenses, JSON.stringify(ex)); did.push('expenses');
     }
     if ($('rInv').checked) {
-      var inv = D.getInventory(); inv.items.forEach(function (i) { i.qty = 0; i.updated = ''; }); D.saveInventory(); localStorage.removeItem(KEYS.invlog); did.push('inventory');
+      MBDailyInv.clearDays(); did.push('inventory');
     }
     if ($('rRec').checked) { D.setRecipes({ recipes: [] }); did.push('recipes'); }
     if ($('rMenu').checked) { D.resetMenu(); did.push('menu'); }

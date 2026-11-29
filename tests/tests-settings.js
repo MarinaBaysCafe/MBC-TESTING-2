@@ -25,6 +25,19 @@ function saved(w) { return JSON.parse(w.localStorage.getItem('marinabays_config_
   ok(g.autoPrint === false && g.vatRegistered === true && g.discRules.stack === true && g.discRules.limitPct === 25, 'switches and the manual-discount limit saved');
   // remove
   var before = saved(w).discounts.length; K.click(w, d.querySelector('[data-rm=d1]')); ok(saved(w).discounts.length === before - 1, 'remove a discount');
+  // beeper and table numbers
+  ok(d.querySelectorAll('#tagsBeeper .tagchip').length === 12 && d.querySelectorAll('#tagsTable .tagchip').length === 12 && d.getElementById('tagAsk').checked, 'beeper and table: 1 to 12 each by default, pop-up on');
+  K.click(w, d.querySelector('#tagsBeeper [data-tg="beeper|4"]')); g = saved(w);
+  ok(g.tags.beeper.indexOf(4) === -1 && g.tags.beeper.length === 11 && g.tags.table.length === 12, 'beeper and table: tapping a number takes it away');
+  K.type(w, d.getElementById('tagInTable'), '20'); K.click(w, d.querySelector('[data-tadd="table"]')); g = saved(w);
+  ok(g.tags.table[g.tags.table.length - 1] === 20 && d.querySelectorAll('#tagsTable .tagchip').length === 13, 'beeper and table: a typed number is added, in order');
+  K.click(w, d.querySelector('[data-tnext="beeper"]')); g = saved(w);
+  ok(g.tags.beeper[g.tags.beeper.length - 1] === 13, 'beeper and table: Add next puts in the number after the last one');
+  K.type(w, d.getElementById('tagInBeeper'), '2'); K.click(w, d.querySelector('[data-tadd="beeper"]'));
+  ok(saved(w).tags.beeper.filter(function (x) { return x === 2; }).length === 1, 'beeper and table: a number already there is not added twice');
+  var ta = d.getElementById('tagAsk'); ta.checked = false; ta.dispatchEvent(new w.Event('input', { bubbles: true }));
+  ok(saved(w).tags.ask === false, 'beeper and table: the pop-up can be turned off');
+  ta.checked = true; ta.dispatchEvent(new w.Event('input', { bubbles: true }));
   // reload shows everything
   var snap = w.localStorage.getItem('marinabays_config_v1'); w.close();
   dom = await K.open('apps/settings/', { seed: { 'marinabays_config_v1': snap } }); w = dom.window; d = w.document; g = saved(w);

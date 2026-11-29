@@ -73,7 +73,7 @@ var SALES = { sales: [{ id: 's1', net: 100, lines: [{ name: 'x', qty: 1 }], t: D
 
   // ---- storage full: one clear message on a real page, the sale is not lost silently
   function fullOn(key) { return function (w) { var o = w.Storage.prototype.setItem; w.Storage.prototype.setItem = function (k, v) { if (k === key) { var e = new Error('The quota has been exceeded.'); e.name = 'QuotaExceededError'; throw e; } return o.call(this, k, v); }; }; }
-  dom = await K.open('apps/pos/', { seed: { marinabays_cart_v1: [{ name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 1, k: 'k1' }] }, pre: fullOn('marinabays_sales_v1') }); w = dom.window; d = w.document;
+  dom = await K.open('apps/pos/', { seed: { marinabays_config_v1: { tags: { ask: false } }, marinabays_cart_v1: [{ name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 1, k: 'k1' }] }, pre: fullOn('marinabays_sales_v1') }); w = dom.window; d = w.document;
   ok(!d.getElementById('mb-quota'), 'no storage message while storage works');
   w.MBShift.start(100, 'Ana'); K.click(w, d.getElementById('openCart')); await K.sleep(20); K.click(w, d.getElementById('chargeBtn')); await K.sleep(20);
   K.click(w, d.getElementById('payGo')); await K.sleep(80);

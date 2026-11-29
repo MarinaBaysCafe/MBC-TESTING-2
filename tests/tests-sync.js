@@ -226,6 +226,39 @@ test('upgrade from the older sync memory: nothing is uploaded again and nothing 
   eq(db.writes - w, 1);
 });
 
+/* ---------- daily inventory sheets (one record per day and sheet, merged field by field) ---------- */
+var DI = 'marinabays_dailyinv_v1', DAY = '2026-11-27';
+function sheet0() { var r = {}; r['Dome lids'] = { o: '10', i: '', u: '', b: '' }; r['Fresh milk'] = { o: '4', i: '', u: '', b: '' }; var o = { v: 2, sheets: { bar: '# A\nDome lids\nFresh milk' }, days: {}, settings: { theme: 'auto' } }; o.days[DAY] = { bar: { staff: '', rows: r } }; return o; }
+function rowOf(p, name) { return p.get(DI).days[DAY].bar.rows[name]; }
+test('daily inventory: a closed shift on one phone and a count on another phone both stay', async function () {
+  var db = makeDb(), pre = {}; pre[DI] = sheet0();
+  var A = makePhone('A', db, { preload: pre }), B = makePhone('B', db, { preload: JSON.parse(JSON.stringify(pre)) }); await settle([A, B]);
+  B.goOffline();
+  var a = A.get(DI); a.days[DAY].bar.rows['Dome lids'].u = '7'; a.days[DAY].bar.rows['Dome lids'].a = '7'; A.set(DI, a);                  // the POS phone: shift closed
+  var b = B.get(DI); b.days[DAY].bar.rows['Fresh milk'].u = '2'; b.days[DAY].bar.rows['Dome lids'].i = '20'; B.set(DI, b);              // the barista phone: counting
+  await settle([A]); B.goOnline(); await settle([A, B], 8);
+  [A, B].forEach(function (p) { eq([rowOf(p, 'Dome lids').u, rowOf(p, 'Dome lids').a, rowOf(p, 'Dome lids').i, rowOf(p, 'Fresh milk').u], ['7', '7', '20', '2']); });
+  eq(pendingTotal(A) + pendingTotal(B), 0);
+});
+test('daily inventory: one small record per day and sheet, not one per item', async function () {
+  var db = makeDb(), pre = {}; pre[DI] = sheet0();
+  var A = makePhone('A', db, { preload: pre }); await settle([A]);
+  var ids = Object.keys(coll(db, 'sync_dailyinv')).sort();
+  eq(ids, ['d:' + DAY + '|bar', 'l:bar']);
+});
+test('daily inventory: item names with slashes or symbols are safe (they are not in the record id)', async function () {
+  var db = makeDb(), pre = {}, o = sheet0(); o.days[DAY].bar.rows['A/B & C (1/2)'] = { o: '', i: '1', u: '', b: '' }; pre[DI] = o;
+  var A = makePhone('A', db, { preload: pre }), B = makePhone('B', db, {}); await settle([A, B]);
+  eq(rowOf(B, 'A/B & C (1/2)').i, '1');
+  Object.keys(coll(db, 'sync_dailyinv')).forEach(function (id) { if (id.indexOf('/') > -1) throw new Error('slash in id ' + id); });
+});
+test('daily inventory: clearing every day (Start fresh) clears it on the other phone, lists stay', async function () {
+  var db = makeDb(), pre = {}; pre[DI] = sheet0();
+  var A = makePhone('A', db, { preload: pre }), B = makePhone('B', db, {}); await settle([A, B]);
+  var a = A.get(DI); a.days = {}; A.set(DI, a); await settle([A, B], 8);
+  eq(Object.keys(B.get(DI).days), []); eq(typeof B.get(DI).sheets.bar, 'string');
+});
+
 (async function () {
   var fail = 0;
   for (var i = 0; i < tests.length; i++) {

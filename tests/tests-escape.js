@@ -13,7 +13,7 @@ async function check(name, page, seed, extra) {
   await K.start(); var today = new Date().toISOString().slice(0, 10);
   await check('expenses id', 'apps/expenses/', { marinabays_expenses_v1: { days: (function () { var o = {}; o[today] = [{ id: P, cat: 'Food', amt: 5, t: 1, src: 'cash' }]; return o; })() } });
   await check('printers id and width', 'apps/printers/', { marinabays_printers_v2: { v: 3, printers: [{ id: P, name: 'P', type: 'dialog', width: P, copies: 1, kinds: [] }], receipt: {} } });
-  await check('inventory qty', 'apps/inventory/', { marinabays_inventory_v1: { items: [{ id: 'a', name: 'Milk', unit: 'pcs', qty: P, group: 'Dairy', updated: '2026-11-01' }] } });
+  await check('inventory qty', 'apps/inventory/', { marinabays_dailyinv_v1: { v: 2, sheets: { bar: '# ' + P + '\nMilk' }, days: { '2026-11-01': { bar: { staff: P, rows: { Milk: { o: P, i: '', u: '', b: '' } } } } } } });
   await check('settings discount percent', 'apps/settings/', { marinabays_config_v1: { discounts: [{ id: 'd', name: 'X', pct: P }] } });
   await check('pos cart quantity', 'apps/pos/', { marinabays_cart_v1: [{ name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: P, k: 'k1' }] }, async function (w, d) { w.MBShift.start(1, 'Ana'); var b = d.getElementById('openCart'); b.disabled = false; b.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await K.sleep(50); });
   var SH = { nextNo: 3, cur: { id: 'c', no: P, openedAt: Date.now(), openedBy: P, startCash: 1, pos: 'POS 1' }, hist: [{ no: 1, id: 'h', openedAt: 1, closedAt: 2, openedBy: 'A', startCash: 1, expected: 1, actual: 1 }] };

@@ -7,7 +7,7 @@
 <script src="../../shared/js/security.js"></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
-<script src="../../shared/js/cloud.js" data-uses="recipes,menu,inventory"></script>
+<script src="../../shared/js/cloud.js" data-uses="recipes,menu"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="author" content="Marina Bay's Cafe">
 <meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
@@ -105,13 +105,15 @@
 <script src="../../shared/js/menu-default.js"></script>
 <script src="../../shared/js/inventory-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
+<script src="../../shared/js/daily-inv.js"></script>
 <script>
 (function () {
   var D = window.MBData, esc = D.esc, $ = function (id) { return document.getElementById(id); };
   // Enter in a field of the form saves it
   [['v-edit', 'saveBtn']].forEach(function (p) { $(p[0]).addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); $(p[1]).click(); } }); });
   var R = D.getRecipes();
-  $('invnames').innerHTML = D.getInventory().items.map(function (i) { return '<option value="' + esc(i.name) + '">'; }).join('');
+  var invNames = D.getInventory().items.map(function (i) { return i.name; }).concat(window.MBDailyInv ? MBDailyInv.itemNames() : []), seenN = {};
+  $('invnames').innerHTML = invNames.filter(function (n) { var k = String(n).toLowerCase(); return seenN[k] ? false : (seenN[k] = 1); }).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
   function persist(msg) { if (!D.saveRecipes()) D.toast('Could not save. Storage may be full.'); else if (msg) D.toast(msg); }
   function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
 

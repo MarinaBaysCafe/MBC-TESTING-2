@@ -12,7 +12,7 @@ service cloud.firestore {
     }
     function names() {
       return ['sync_menu', 'sync_inventory', 'sync_recipes', 'sync_counter', 'sync_sales',
-              'sync_shifts', 'sync_config', 'sync_invlog', 'sync_expenses'];
+              'sync_shifts', 'sync_config', 'sync_invlog', 'sync_dailyinv', 'sync_expenses'];
     }
     function validDoc() {
       let d = request.resource.data;

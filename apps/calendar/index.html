@@ -7,7 +7,7 @@
 <script src="../../shared/js/security.js"></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
-<script src="../../shared/js/cloud.js" data-uses="sales,shifts,expenses,counter,inventory,invlog"></script>
+<script src="../../shared/js/cloud.js" data-uses="sales,shifts,expenses,counter"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="author" content="Marina Bay's Cafe">
 <meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
@@ -99,7 +99,7 @@
 <script src="../../shared/js/inventory-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
-<script src="../../shared/js/inv-log.js"></script>
+<script src="../../shared/js/daily-inv.js"></script>
 <script>
 (function () {
   var D = window.MBData, S = window.MBShift, esc = D.esc, $ = function (id) { return document.getElementById(id); };
@@ -108,7 +108,7 @@
   function short(n) { n = Math.round(n); return n >= 10000 ? (Math.round(n / 100) / 10) + 'k' : n.toLocaleString('en-PH'); }
   function sg(n) { return S.sg(n); }
 
-  var today = MBInvLog.localToday(), selected = today;
+  var today = S.phDate(Date.now()), selected = today;
   var qd = /[?&]date=(\d{4}-\d{2}-\d{2})/.exec(location.search); if (qd) selected = qd[1];
   var viewY = +selected.slice(0, 4), viewM = +selected.slice(5, 7) - 1;
 
@@ -164,55 +164,17 @@
   }
 
 
-  var invSearch = '', invAll = false, invKind = 'used';
-  function optHtml(rows) {
-    var q = invSearch.toLowerCase();
-    return rows.filter(function (r) { return !q || r.item.name.toLowerCase().indexOf(q) > -1; }).map(function (r) {
-      return '<option value="' + esc(r.item.id) + '">' + esc(r.item.name) + (r.item.unit ? ' (' + esc(r.item.unit) + ')' : '') + '</option>'; }).join('');
-  }
+  var SHEET_NAME = { bar: 'Bar', kitchen: 'Kitchen', stock: 'Stockroom' };
+  // the day's count sheets live in the Inventory app; here only how far each one got, with a link to open it
   function invHtml() {
-    var rows = MBInvLog.range(selected, selected)[selected], h = '<div class="sect">Inventory</div>';
-    var shown = rows.filter(function (r) { return invAll || r.used > 0 || r.added > 0; });
-    var late = selected < today && selected >= MBInvLog.addDays(today, -MBInvLog.LATE_DAYS);
-    if (selected === today || late) {
-      h += '<div class="inv-add"><div class="seg2"><button data-kind="used" class="' + (invKind === 'used' ? 'on' : '') + '">Used</button><button data-kind="add" class="' + (invKind === 'add' ? 'on' : '') + '">Added</button></div>' +
-        '<input autocomplete="off" class="field" id="invQ" type="search" placeholder="Search item" value="' + esc(invSearch) + '">' +
-        '<select class="field" id="invSel">' + optHtml(rows) + '</select>' +
-        '<input autocomplete="off" class="field num" id="invAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount">' +
-        '<button class="primary" id="invDone">Done</button></div>' +
-        '<div class="note sm">Used is for loss or anything not counted from sales. Cups and lids are added automatically when a shift is closed. To fix a wrong count, recount on the Inventory page.</div>' + (late ? '<div class="note" style="padding:0 16px 8px;font-size:12px;color:var(--bad)">Late entry for this day. The stock count today changes by the same amount, and the days after this one are updated.</div>' : '');
-    } else h += '<div class="note sm">' + (selected > today ? 'Stock cannot be changed for a day that has not happened yet.' : 'Late entries only go back ' + MBInvLog.LATE_DAYS + ' days.') + '</div>';
-    h += '<div class="inv-wrap"><table class="inv"><thead><tr><th>Item</th><th>Beg</th><th>Added</th><th>Used</th><th>End</th><th>Units</th></tr></thead><tbody>';
-    var last = null;
-    shown.forEach(function (r) {
-      var g = r.item.group || 'Other'; if (g !== last) { h += '<tr class="g"><td colspan="6">' + esc(g) + '</td></tr>'; last = g; }
-      h += '<tr><td>' + esc(r.item.name) + '</td><td class="num">' + (r.beg == null ? '' : esc(r.beg)) + '</td><td class="num">' + esc(r.added || '') + '</td>' +
-        '<td class="num" title="Shift ' + esc(r.auto) + ' + manual ' + esc(r.man) + '">' + esc(r.used || '') + '</td><td class="num">' + (r.end == null ? '' : esc(r.end)) + '</td><td>' + esc(r.item.unit || '') + '</td></tr>';
+    var sm = window.MBDailyInv ? MBDailyInv.summary(selected) : { done: 0 }, h = '<div class="sect">Inventory sheets</div>';
+    ['bar', 'kitchen', 'stock'].forEach(function (k) {
+      var x = sm[k] || { done: 0, staff: '' };
+      h += '<a class="rrow" href="../inventory/?tab=' + k + '&date=' + selected + '"><span>' + SHEET_NAME[k] + (x.staff ? '<small>Counted by ' + esc(x.staff) + '</small>' : '') + '</span><span class="num">' +
+        (x.done ? x.done + ' counted' : 'Not counted') + '</span></a>';
     });
-    if (!shown.length) h += '<tr><td colspan="6" class="none">No inventory activity for this day.</td></tr>';
-    h += '</tbody></table></div><div class="links" style="padding-bottom:4px"><a href="#" id="invAll">' + (invAll ? 'Hide unchanged items' : 'Show all items') + '</a><a href="#" id="invX">Save as .xlsx</a></div>';
-    return h;
+    return h + '<div class="links" style="padding-bottom:4px"><a href="../inventory/?tab=out&date=' + selected + '">Print or copy this day</a></div>';
   }
-  $('dayPanel').addEventListener('input', function (e) {
-    if (e.target.id !== 'invQ') return;
-    invSearch = e.target.value; $('invSel').innerHTML = optHtml(MBInvLog.range(selected, selected)[selected]);
-  });
-  $('dayPanel').addEventListener('click', function (e) {
-    var t = e.target, k = t.closest && t.closest('button[data-kind]');
-    if (k) { invKind = k.getAttribute('data-kind'); paintDay(); return; }
-    if (t.id === 'invDone') {
-      var n = parseFloat($('invAmt').value), id = $('invSel').value;
-      if (!id || !(n > 0)) { D.toast('Pick an item and enter an amount'); return; }
-      var msg = MBInvLog.adjust(invKind, id, n, selected);
-      if (msg) { D.toast(msg); return; }
-      invSearch = ''; paintDay(); D.toast('Saved');
-    } else if (t.id === 'invAll') { e.preventDefault(); invAll = !invAll; paintDay(); }
-    else if (t.id === 'invX') {
-      e.preventDefault();
-      var from = viewY + '-' + pad(viewM + 1) + '-01', to = viewY + '-' + pad(viewM + 1) + '-' + pad(new Date(Date.UTC(viewY, viewM + 1, 0)).getUTCDate());
-      MBInvLog.exportXlsx(from, to, selected);
-    }
-  });
 
   $('days').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-k]'); if (!b) return;
@@ -224,7 +186,7 @@
   $('todayBtn').onclick = function () { selected = today; viewY = +today.slice(0, 4); viewM = +today.slice(5, 7) - 1; paintMonth(); paintDay(); };
 
   setInterval(function () {
-    var n = MBInvLog.localToday();
+    var n = S.phDate(Date.now());
     if (n !== today) { if (selected === today) { selected = n; viewY = +n.slice(0, 4); viewM = +n.slice(5, 7) - 1; } today = n; paintMonth(); paintDay(); }
   }, 30000);
   paintMonth(); paintDay();

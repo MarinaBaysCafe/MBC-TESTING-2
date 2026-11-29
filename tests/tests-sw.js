@@ -19,4 +19,6 @@ pages.forEach(function (p) {
 ok(!absent.length, 'every file a page loads exists' + (absent.length ? ': ' + absent.join(', ') : ''));
 ok(!missing.length, 'every file a page loads is in sw.js FILES' + (missing.length ? ': ' + Array.from(new Set(missing)).join(', ') : ''));
 ['shared/js/backup.js', 'shared/js/quota.js', 'shared/js/util.js', 'apps/pos/charge.js'].forEach(function (f) { ok(files[f], f + ' is cached'); });
+var noInv = pages.filter(function (p) { var h = fs.readFileSync(path.join(ROOT, p), 'utf8'); return /shift-lib\.js/.test(h) && !/daily-inv\.js/.test(h); });
+ok(!noInv.length, 'every page that loads shift-lib.js also loads daily-inv.js (a shift closed there must reach the inventory)' + (noInv.length ? ': ' + noInv.join(', ') : ''));
 console.log(fails ? fails + ' failed' : 'all ' + n + ' passed'); process.exit(fails ? 1 : 0);
