@@ -8,7 +8,9 @@
                     actual cash (counted) and the difference
      Sales summary  gross sales, refunds, discounts, net sales, cash, e-wallet
      Expenses       every expense recorded during the shift
-     Cups and lids  how many of each were used by the drinks sold
+     Cups and lids  how many of each were used by the drinks sold. When the shift is closed they go to OUT on the Bar sheet
+                    of the Inventory app (daily-inv.js). They are worked out again from the sales, so a refund or a deleted
+                    shift changes them too.
 
    Lids: a drink in a hot size uses a black lid. Otherwise the menu section decides: "dome" (round, frappe),
    "flat", or "none". Cups are named from the size: 16 oz iced -> 16oz dabba, 12 oz hot -> 12oz double wall. */
@@ -47,7 +49,10 @@
   shifts.hist = shifts.hist || []; if (!shifts.nextNo) shifts.nextNo = 1;
   var goneSales = {}, goneShifts = {};      // ids / numbers deleted in this tab, so a merge never brings them back
   // keep orders another tab saved that this tab does not have, then write
+  var lastSalesRaw = null;      // what this tab wrote last. If storage still holds exactly that, no other tab saved, so there is nothing to merge
   function mergeSales() {
+    var raw = null; try { raw = localStorage.getItem(SALES_KEY); } catch (e) {}
+    if (raw !== null && raw === lastSalesRaw) return;
     var st = load(SALES_KEY, null), have = {}, added = false;
     if (!st || !Array.isArray(st.sales)) return;
     sales.sales.forEach(function (s) { have[s.id] = s; });
@@ -72,12 +77,13 @@
     shifts.nextNo = Math.max(shifts.nextNo || 1, Number(st.nextNo) || 1, mx + 1, shifts.cur ? shifts.cur.no + 1 : 1);
   }
   var rev = 0;      // goes up whenever the sales or shifts change, so the analytics index below knows when to rebuild
-  function saveSales() { rev++; try { mergeSales(); localStorage.setItem(SALES_KEY, JSON.stringify(sales)); return true; } catch (e) { return false; } }
+  function saveSales() { rev++; try { mergeSales(); var out = JSON.stringify(sales); localStorage.setItem(SALES_KEY, out); lastSalesRaw = out; return true; } catch (e) { return false; } }
   function saveShifts() { rev++; try { mergeShifts(); localStorage.setItem(SHIFTS_KEY, JSON.stringify(shifts)); return true; } catch (e) { return false; } }
   // another tab changed the saved orders or shifts: load them here too
   window.addEventListener('storage', function (e) {
     rev++;
     if (e.key === SALES_KEY || e.key === null) {
+      lastSalesRaw = null;
       var vs = load(SALES_KEY, { sales: [] }); sales.sales = Array.isArray(vs.sales) ? vs.sales : [];
     }
     if (e.key === SHIFTS_KEY || e.key === null) {
@@ -89,7 +95,17 @@
   function r2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
   function num(n) { return Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function sg(n) { n = Number(n) || 0; return (n < 0 ? '-' : n > 0 ? '+' : '') + '₱' + num(Math.abs(n)); }
-  function phDate(ts) { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ts)); }
+  // One formatter, and the answer is remembered for each hour. Making a new formatter for every order made the order list slow with thousands of sales.
+  var DATE_FMT = null, dateHours = {}, dateHoursN = 0;
+  function phDate(ts) {
+    var hr = Math.floor((Number(ts) || 0) / 3600000), v = dateHours[hr];
+    if (v) return v;
+    if (!DATE_FMT) DATE_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+    v = DATE_FMT.format(new Date(hr * 3600000));
+    if (dateHoursN > 20000) { dateHours = {}; dateHoursN = 0; }
+    dateHours[hr] = v; dateHoursN++;
+    return v;
+  }
   function fmtDT(ts) {
     if (!ts) return '-';
     return new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: '2-digit', day: '2-digit', year: '2-digit', hour: 'numeric', minute: '2-digit', hour12: true })
@@ -112,6 +128,30 @@
     var dome = cat && (cat.lid === 'dome' || (cat.lid === undefined && /blend|frappe/i.test((cat.name || '') + ' ' + (cat.note || ''))));
     return dome ? 'Dome lids' : 'Flat lids';
   }
+
+  /* ---------- food and drinks ---------- */
+  // A line is a drink when its menu section is in the Drinks group. Without a section: a size in oz (a cup) means drink.
+  // An Extra (like Rice or Extra shot) is a drink only when every section it can be added to is a Drinks section.
+  function isDrink(l) {
+    try {
+      var cid = l.cat || '';
+      if (!cid && l.itemId) { var it = D.item(l.itemId); cid = it ? it.cat : ''; }
+      var c = cid ? D.cat(cid) : null;
+      if (c) return c.group ? /drink/i.test(c.group) : !!cupName(l.opt);
+      if (cupName(l.opt)) return true;
+      var gs = (D.getMenu().addonGroups || []).filter(function (g) { return (g.items || []).some(function (a) { return a.name === l.name; }); });
+      var g0 = gs[0];
+      if (g0 && g0.cats && g0.cats.length) return g0.cats.every(function (id) { var x = D.cat(id); return !!x && /drink/i.test(x.group || ''); });
+    } catch (e) {}
+    return false;
+  }
+  // keeps the order of the lines inside each part
+  function splitLines(list) {
+    var food = [], drinks = [];
+    (list || []).forEach(function (l) { (isDrink(l) ? drinks : food).push(l); });
+    return { food: food, drinks: drinks };
+  }
+  function tagNo(v) { var n = Math.floor(Number(v)); return isFinite(n) && n >= 1 && n <= 999 ? n : 0; }
 
   /* ---------- sales ---------- */
   // cartLines come from the POS cart; pay = { disc, method, tend }
@@ -148,6 +188,9 @@
     if (cur && cur.id) sale.sid = cur.id;
     sale.q = nextQ();                                                         // queue number, starts at 1 in each shift
     if (pay.cust) sale.cust = String(pay.cust).trim().slice(0, 40);
+    if (tagNo(pay.bp)) sale.bp = tagNo(pay.bp);                              // beeper number
+    if (tagNo(pay.tb)) sale.tb = tagNo(pay.tb);                              // table number
+    if (pay.own) sale.own = 1;                                               // bought by the owner
     if (pay.ids && pay.ids.length) sale.ids = pay.ids;                        // PWD / Senior: [{ type, name, id }]
     if (pay.vat) sale.vat = pay.vat;     // which shift (not just which number), to spot two shifts that used the same number
     return sale;
@@ -192,61 +235,18 @@
     if (cur) sales.sales.forEach(function (s) { if (s.shift === cur.no) { var v = s.q || s.n || 0; if (v > top) top = v; } });
     return top + 1;
   }
-  /* Cups and lids come off the stock the moment an order is saved (s.inv remembers what was taken) and go back on a refund or delete. */
-  function freshStock() { if (D.reloadInventory) D.reloadInventory(); if (window.MBInvLog && window.MBInvLog.reload) window.MBInvLog.reload(); }
-  function stockOut(s) {
-    freshStock();
-    var items = D.getInventory().items || [], need = {}, took = {}, short = {}, unc = [];
-    (s.lines || []).forEach(function (l) { [l.cup, l.lid].forEach(function (k) { if (k) need[k] = (need[k] || 0) + l.qty; }); });
-    Object.keys(need).forEach(function (k) {
-      var it = items.filter(function (i) { return String(i.name).toLowerCase() === k.toLowerCase(); })[0]; if (!it) return;
-      if (it.qty == null || (it.qty === 0 && !it.updated)) { unc.push(it.name); return; }      // never counted: nothing to take off
-      if (!(need[k] > 0)) return;
-      var before = it.qty, after = before - need[k];
-      if (need[k] > before) short[it.name] = need[k] - Math.max(0, before);
-      it.qty = after; it.updated = phDate(Date.now()); took[it.id] = need[k];
-      if (window.MBInvLog) window.MBInvLog.logAuto(it.id, before, after);
-    });
-    s.inv = took; if (Object.keys(short).length) s.short = short; else delete s.short;
-    if (unc.length) s.unc = unc; else delete s.unc;
-    if (Object.keys(took).length) D.saveInventory();
-  }
-  // today's cups and lids that were used with less in stock than needed: [{name, missing}]
-  function shortages() {
-    var today = phDate(Date.now()), sum = {}, out = [];
-    sales.sales.forEach(function (s) {
-      if (!s.short || (s.ref && !s.inv) || phDate(s.t) !== today) return;
-      Object.keys(s.short).forEach(function (k) { sum[k] = (sum[k] || 0) + s.short[k]; });
-    });
-    Object.keys(sum).sort().forEach(function (k) { out.push({ name: k, missing: sum[k] }); });
+  /* Cups and lids go to the Inventory app after the shift is closed (see daily-inv.js). These are the dates to work out again. */
+  function datesOf(no) {
+    var seen = {}, out = [];
+    sales.sales.forEach(function (s) { if (s.shift === no) { var d = phDate(s.t); if (!seen[d]) { seen[d] = 1; out.push(d); } } });
     return out;
   }
-  // names of today's cups and lids that are still not counted in the inventory, so nothing was taken off for them
-  function uncounted() {
-    var today = phDate(Date.now()), seen = {}, out = [], items = D.getInventory().items || [];
-    sales.sales.forEach(function (s) {
-      if (!s.unc || phDate(s.t) !== today) return;
-      s.unc.forEach(function (k) {
-        if (seen[k]) return; seen[k] = 1;
-        var it = items.filter(function (i) { return String(i.name).toLowerCase() === String(k).toLowerCase(); })[0];
-        if (!it || it.qty == null || (it.qty === 0 && !it.updated)) out.push(k);
-      });
-    });
-    return out.sort();
-  }
-  function stockBack(s) {
-    if (!s || !s.inv) return; freshStock(); var items = D.getInventory().items || [], back = false;
-    Object.keys(s.inv).forEach(function (id) {
-      var it = items.filter(function (i) { return i.id === id; })[0]; if (!it || it.qty == null) return;
-      var before = it.qty; it.qty = before + s.inv[id]; it.updated = phDate(Date.now()); back = true;
-      if (window.MBInvLog) window.MBInvLog.restoreAuto(id, before, it.qty);
-    });
-    s.inv = null; if (back) D.saveInventory();
-  }
-  /* orders of a shift saved before this existed, or on another phone, are taken off when the shift closes */
-  function settleShift(no) { sales.sales.forEach(function (s) { if (s.shift === no && !s.ref && s.inv === undefined) stockOut(s); }); saveSales(); }
-  function addSale(s) { stockOut(s); sales.sales.push(s); if (saveSales()) { seqCommit(s.rno); return true; } sales.sales = sales.sales.filter(function (x) { return x.id !== s.id; }); stockBack(s); return false; }
-  // returnStock (true) puts the cup and lid back in stock. Default false: a made drink already used its cup.
+  function invSync(dates) { try { if (window.MBDailyInv && dates && dates.length) window.MBDailyInv.syncDates(dates); } catch (e) {} }
+  /* kept for the shift page: makes sure the closed shift's cups and lids are on the Inventory sheet (safe to call again) */
+  function settleShift(no) { invSync(datesOf(no)); saveSales(); }
+  function addSale(s) { sales.sales.push(s); if (saveSales()) { seqCommit(s.rno); return true; } sales.sales = sales.sales.filter(function (x) { return x.id !== s.id; }); return false; }
+  // returnStock (true): the cup and lid were not used, so the sale no longer counts as cups and lids used (s.ret).
+  // Default false: a made drink already used its cup.
   // A sale of an earlier shift is booked in the shift that is open now (s.refShift).
   function refund(id, returnStock) {
     mergeSales();
@@ -254,26 +254,28 @@
     if (!s || s.ref) return false;
     s.ref = 1; s.refT = Date.now();
     if (cur && s.shift !== cur.no) s.refShift = cur.no;
-    if (returnStock === true) stockBack(s);
-    if (saveSales()) return true;
-    s.ref = 0; delete s.refT; delete s.refShift; return false;
+    if (returnStock === true) s.ret = 1;
+    if (saveSales()) { if (s.ret) invSync([phDate(s.t)]); return true; }
+    s.ref = 0; delete s.refT; delete s.refShift; delete s.ret; return false;
   }
   /* Delete an order. Only orders of the shift that is still open (a closed shift's report is already fixed). */
   function deleteSale(id) {
     var s = sales.sales.filter(function (x) { return x.id === id; })[0], cur = shifts.cur;
     if (!s || !cur || s.shift !== cur.no) return false;
-    if (!s.ref || s.inv) stockBack(s);
     goneSales[id] = 1;
     sales.sales = sales.sales.filter(function (x) { return x.id !== id; }); return saveSales();
   }
   /* Delete a closed shift and all of its orders. Expenses and the money counter are left alone. */
   function deleteShift(no) {
     var h = shifts.hist.filter(function (x) { return x.no === no; })[0]; if (!h) return false;
-    sales.sales.forEach(function (x) { if (x.shift === no) { if (!x.ref || x.inv) stockBack(x); goneSales[x.id] = 1; } });
+    var dates = datesOf(no);
+    sales.sales.forEach(function (x) { if (x.shift === no) goneSales[x.id] = 1; });
     goneShifts[no] = 1;
     sales.sales = sales.sales.filter(function (x) { return x.shift !== no; });
     shifts.hist = shifts.hist.filter(function (x) { return x.no !== no; });
-    return saveSales() && saveShifts();
+    var ok = saveSales() && saveShifts();
+    if (ok) invSync(dates);      // its cups and lids come off the Inventory sheet again
+    return ok;
   }
   function salesOf(no) { return sales.sales.filter(function (s) { return s.shift === no; }); }
 
@@ -436,7 +438,9 @@
   function close(closedBy, actual, at) {
     var cur = shifts.cur; if (!cur) return null;
     var r = report(cur, { closedAt: at || Date.now(), closedBy: String(closedBy || '').trim(), actual: actual });
-    shifts.hist.push(r); shifts.cur = null; rememberUser(r.closedBy); saveShifts(); return r;
+    shifts.hist.push(r); shifts.cur = null; rememberUser(r.closedBy); saveShifts();
+    invSync(datesOf(r.no));      // the cups and lids of this shift go to OUT on the Inventory sheet
+    return r;
   }
 
   /* One modal for confirms and the refund box (styles: .mdl in app.css). Resolves { ok, stock, reason }.
@@ -535,12 +539,21 @@
     p.text('POS: ' + (o.pos || posName()));
     p.rule('.');
     if (o.q) { p.center('Queue no.'); p.center(String(o.q), { b: true, big: true }); }
+    if (tagNo(o.bp) || tagNo(o.tb)) p.center([tagNo(o.bp) ? 'Beeper ' + tagNo(o.bp) : '', tagNo(o.tb) ? 'Table ' + tagNo(o.tb) : ''].filter(Boolean).join('   '), { b: true });
     if (o.cust) p.text('Customer: ' + o.cust);
     p.text(typeText(o.type));
     p.rule('.');
   }
   // items: name and line total, then qty x price, then size, add-ons and note
-  function slipLines(p, lines) {
+  function slipLines(p, all) {
+    var sp = splitLines(all);
+    if (sp.food.length && sp.drinks.length) {          // both: food first, a dashed line, then drinks
+      p.text('FOOD', { b: true }); slipRows(p, sp.food);
+      p.rule('-');
+      p.text('DRINKS', { b: true }); slipRows(p, sp.drinks);
+    } else slipRows(p, all);
+  }
+  function slipRows(p, lines) {
     lines.forEach(function (l) {
       var unit = Number(l.price) || 0; (l.addons || []).forEach(function (a) { unit += Number(a.p) || 0; });
       p.row(l.name, num(unit * l.qty));
@@ -562,7 +575,7 @@
     p.row(when, no || '');
   }
   function saleReceipt(p, s) {
-    slipHead(p, { type: s.type, emp: s.emp, pos: s.pos, q: s.q, cust: s.cust });
+    slipHead(p, { type: s.type, emp: s.emp, pos: s.pos, q: s.q, cust: s.cust, bp: s.bp, tb: s.tb });
     slipLines(p, s.lines);
     p.rule('.');
     if (s.disc) { p.row('Subtotal', num(s.gross)); p.row('Discount', '-' + num(s.disc)); }
@@ -587,7 +600,7 @@
   function orderReceipt(p, cartLines, o) {
     var cur = shifts.cur, total = 0;
     cartLines.forEach(function (l) { var u = Number(l.price) || 0; (l.addons || []).forEach(function (a) { u += Number(a.p) || 0; }); total += u * l.qty; });
-    slipHead(p, { type: o.type, emp: cur ? cur.openedBy : '', pos: cur && cur.pos ? cur.pos : posName(), q: o.q, cust: o.cust });
+    slipHead(p, { type: o.type, emp: cur ? cur.openedBy : '', pos: cur && cur.pos ? cur.pos : posName(), q: o.q, cust: o.cust, bp: o.bp, tb: o.tb });
     slipLines(p, cartLines);
     p.rule('.');
     p.row('Total', num(total), { b: true });
@@ -597,9 +610,10 @@
 
   window.MBShift = {
     num: num, sg: sg, fmtDT: fmtDT, fmtTime: fmtTime, phDate: phDate, r2: r2, cupName: cupName, lidName: lidName,
-    sales: function () { return sales.sales; }, salesOf: salesOf, makeSale: makeSale, cashOf: cashOf, addSale: addSale, refund: refund, deleteSale: deleteSale, deleteShift: deleteShift, renumber: renumber, syncWarning: syncWarning, shortages: shortages, uncounted: uncounted,
+    sales: function () { return sales.sales; }, salesOf: salesOf, makeSale: makeSale, cashOf: cashOf, addSale: addSale, refund: refund, deleteSale: deleteSale, deleteShift: deleteShift, renumber: renumber, syncWarning: syncWarning,
     shifts: function () { return shifts; }, saveShifts: saveShifts, index: cachedIndex, day: day, month: month, settleShift: settleShift, current: current, start: start, close: close, report: report, lastActual: lastActual,
     lastStart: lastStart, saveSales: saveSales, posName: posName, setPosName: setPosName, lastUser: lastUser, countedCash: countedCash, expensesBetween: expensesBetween,
+    isDrink: isDrink, splitLines: splitLines, tagNo: tagNo,
     reportReceipt: reportReceipt, saleReceipt: saleReceipt, orderReceipt: orderReceipt, typeText: typeText, cafe: cafe, nextQ: nextQ, refundPrompt: refundPrompt, modal: modal, ask: ask
   };
 })();

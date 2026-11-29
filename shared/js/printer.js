@@ -6,7 +6,7 @@
      ble     Bluetooth LE thermal printer, sent directly with Web Bluetooth (Chrome)
      usb     USB thermal printer, sent directly with WebUSB (Chrome)
      rawbt   Android app RawBT, which can reach Bluetooth, USB and network (port 9100) printers
-     dialog  the normal browser print dialog, sized for 58 mm or 80 mm paper
+     dialog  the normal browser print dialog, sized for a roll (58, 76, 80, 112 mm) or a page (A6, A5, A4, Letter)
    Each printer also chooses which receipts it prints ("counter", "expense"). */
 (function () {
   var KEY = 'marinabays_printers_v2';
@@ -15,6 +15,21 @@
 
   var TYPES = { ble: 'Bluetooth (BLE)', usb: 'USB', rawbt: 'RawBT app (Android)', dialog: 'Print dialog' };
   var KINDS = { counter: 'Money counter receipts', expense: 'Expense receipts', pos: 'POS order receipts', shift: 'Shift reports' };
+  /* Paper sizes. chars = how many characters fit on a line. Rolls go to thermal printers or the print dialog.
+     Pages (page: true) are for the print dialog only: the receipt is a column that sits on the page (left, center or right, see align). */
+  var PAPERS = [
+    { id: '58', label: '58 mm roll', chars: 32, mm: 58 },
+    { id: '76', label: '76 mm roll', chars: 42, mm: 76 },
+    { id: '80', label: '80 mm roll', chars: 48, mm: 80 },
+    { id: '112', label: '112 mm roll (4 in)', chars: 64, mm: 112 },
+    { id: 'a6', label: 'A6 page (105 x 148 mm)', chars: 48, mm: 105, page: true, css: 'A6', font: 2.6 },
+    { id: 'a5', label: 'A5 page (148 x 210 mm)', chars: 48, mm: 148, page: true, css: 'A5', font: 3.3 },
+    { id: 'a4', label: 'A4 page (210 x 297 mm)', chars: 48, mm: 210, page: true, css: 'A4', font: 3.5 },
+    { id: 'letter', label: 'Letter page (8.5 x 11 in)', chars: 48, mm: 216, page: true, css: 'letter', font: 3.5 }
+  ];
+  var ALIGNS = { center: 'Center', left: 'Left', right: 'Right' };
+  function paperOf(w) { var id = String(w); for (var i = 0; i < PAPERS.length; i++) if (PAPERS[i].id === id) return PAPERS[i]; return PAPERS[0]; }
+  function alignOf(a) { return ALIGNS[a] ? a : 'center'; }
   var BLE_SERVICES = [
     '000018f0-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb',
     '0000ff00-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb',
@@ -31,7 +46,7 @@
   /* ---------- stored settings ---------- */
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function newPrinter(type) {
-    return { id: uid(), name: '', type: type || (can.ble ? 'ble' : 'dialog'), width: 58, copies: 1, cut: false,
+    return { id: uid(), name: '', type: type || (can.ble ? 'ble' : 'dialog'), width: 58, align: 'center', copies: 1, cut: false,
              devName: '', usb: null, drawer: 'off', drawerPin: 0, kinds: ['counter', 'expense', 'pos', 'shift'] };
   }
   var state = { v: 3, printers: [], receipt: { shop: "MARINA BAY'S CAFE", details: '', footer: '', logo: true } };
@@ -90,7 +105,7 @@
   }
 
   function build(fn, width) {
-    var w = width === 80 ? 48 : 32, L = [], r = state.receipt;
+    var w = paperOf(width).chars, L = [], r = state.receipt;
     var p = {
       w: w,
       text: function (s, o) {
@@ -260,8 +275,10 @@
 
   /* ---------- print dialog ---------- */
   function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-  function printDialog(lines, width) {
-    var pw = width === 80 ? '80mm' : '58mm';
+  function printDialog(lines, pr) {
+    var pp = paperOf(pr && pr.width), al = alignOf(pr && pr.align);
+    var size = pp.page ? pp.css : pp.mm + 'mm auto', margin = pp.page ? '12mm' : '2mm', font = pp.page ? pp.font : 2.5;
+    var ml = al === 'left' ? '0 auto 0 0' : al === 'right' ? '0 0 0 auto' : '0 auto';
     var logoUrl = new URL('../../shared/icons/receipt-logo.png', window.location.href).href, hasLogo = false;
     var body = lines.map(function (l) {
       if (l.img) { hasLogo = true; return '<img src="' + logoUrl + '" alt="" style="display:block;margin:0 auto 1mm;width:' + Math.round(window.MB_RECEIPT_LOGO.w / 8) + 'mm">'; }
@@ -269,8 +286,8 @@
       return l.g ? '<span style="font-size:2em;line-height:1.1">' + t + '</span>' : t;
     }).join('\n');
     var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Receipt</title><style>' +
-      '@page{size:' + pw + ' auto;margin:2mm}html,body{margin:0;background:#fff}' +
-      'pre{margin:0;color:#000;white-space:pre;font:2.5mm/1.3 "Courier New",Courier,monospace}b{font-weight:700}' +
+      '@page{size:' + size + ';margin:' + margin + '}html,body{margin:0;background:#fff}' +
+      'pre{display:block;width:max-content;max-width:100%;margin:' + ml + ';color:#000;white-space:pre;font:' + font + 'mm/1.3 "Courier New",Courier,monospace}b{font-weight:700}' +
       '</style></head><body><pre>' + body + '</pre></body></html>';
     var f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
@@ -297,7 +314,7 @@
     if (pr.type === 'ble') await sendBLE(await connectBLE(pr, false), bytes);
     else if (pr.type === 'usb') await sendUSB(await openUSB(pr, false), bytes);
     else if (pr.type === 'rawbt') sendRawBT(bytes);
-    else printDialog(lines, pr.width);
+    else printDialog(lines, pr);
   }
   function cancelled(e) { return e && e.name === 'NotFoundError' && /cancel|no device selected|not selected/i.test(e.message || ''); }
 
@@ -310,18 +327,18 @@
     }
     var direct = ps.filter(function (p) { return p.type === 'ble' || p.type === 'usb'; });
     var handoff = ps.filter(function (p) { return p.type === 'rawbt' || p.type === 'dialog'; });
-    var done = [], failed = [], fallbackWidth = 58;
+    var done = [], failed = [], fallbackWidth = 58, fallbackAlign = 'center';
     for (var i = 0; i < direct.length; i++) {
       try { await sendTo(direct[i], fn, opts); done.push(direct[i].name); }
       catch (e) {
         if (cancelled(e)) return '';
         delete conns[direct[i].id];
         failed.push(direct[i].name + ': ' + ((e && e.message) || e));
-        fallbackWidth = direct[i].width;
+        fallbackWidth = paperOf(direct[i].width).page ? 80 : direct[i].width; fallbackAlign = direct[i].align;
       }
     }
     if (failed.length && confirm('Could not print.\n' + failed.join('\n') + '\n\nUse the print dialog instead?')) {
-      handoff.push({ type: 'dialog', width: fallbackWidth, name: 'Print dialog' });
+      handoff.push({ type: 'dialog', width: fallbackWidth, align: fallbackAlign, name: 'Print dialog' });
       failed = [];
     }
     for (var j = 0; j < handoff.length; j++) {
@@ -422,7 +439,7 @@
   window.MBPrinter = {
     unpair: unpair, warm: warm,
     print: print, mount: mount, preview: preview, previewHtml: previewHtml, save: save, state: state, can: can,
-    TYPES: TYPES, KINDS: KINDS, newPrinter: newPrinter, pair: pair, test: test, isCancel: isCancel,
+    TYPES: TYPES, KINDS: KINDS, PAPERS: PAPERS, ALIGNS: ALIGNS, paperOf: paperOf, newPrinter: newPrinter, pair: pair, test: test, isCancel: isCancel,
     testDrawer: testDrawer, openDrawer: openDrawer, hasDrawer: hasDrawer
   };
 })();

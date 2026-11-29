@@ -18,6 +18,7 @@
     'marinabays_shifts_v1': function (v) { return isObj(v) && isArr(v.hist) && v.hist.every(function (h) { return isObj(h) && typeof h.no === 'number'; }) && (v.cur === null || v.cur === undefined || isObj(v.cur)); },
     'marinabays_menu_v1': function (v) { return isObj(v) && isArr(v.categories) && isArr(v.items); },
     'marinabays_inventory_v1': function (v) { return isObj(v) && isArr(v.items); },
+    'marinabays_dailyinv_v1': function (v) { return isObj(v) && isObj(v.sheets) && isObj(v.days); },
     'marinabays_recipes_v1': function (v) { return isObj(v) && isArr(v.recipes); },
     'marinabays_expenses_v1': function (v) { return isObj(v) && isObj(v.days); },
     'marinabays_money_v1': isObj, 'marinabays_config_v1': isObj

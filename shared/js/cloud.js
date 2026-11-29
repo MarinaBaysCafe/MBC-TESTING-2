@@ -76,6 +76,30 @@
     return S(out);
   }
 
+  // The daily inventory sheets: one record per day and sheet. Two phones (or the POS closing a shift) changing different
+  // items of the same sheet both keep their changes: compared field by field with what this phone last synced.
+  var ROW_F = ['o', 'i', 'u', 'b', 'nl', 't', 'a'];
+  function blank(v) { return v === undefined || v === null || v === '' || v === false || v === 0; }
+  function eqv(a, b) { return (blank(a) && blank(b)) || a === b; }
+  function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function mergeBucket(bs, ls, cs) {
+    var b = bs == null ? {} : jparse(bs), l = jparse(ls), c = jparse(cs);
+    if (!isObj(b) || !isObj(l) || !isObj(c)) return null;
+    var out = JSON.parse(S(c)), lr = l.rows || {}, br = b.rows || {};
+    out.rows = out.rows || {};
+    if (!eqv(l.staff, b.staff)) out.staff = l.staff || '';
+    Object.keys(lr).forEach(function (n) {
+      var row = out.rows[n] || {}, mine = lr[n] || {}, base = br[n] || {};
+      ROW_F.forEach(function (f) {
+        if (eqv(mine[f], base[f])) return;
+        if (mine[f] === '' || !blank(mine[f])) row[f] = mine[f]; else delete row[f];
+      });
+      ['o', 'i', 'u', 'b'].forEach(function (f) { if (row[f] === undefined) row[f] = ''; });
+      out.rows[n] = row;
+    });
+    return S(out);
+  }
+
   var DS = {
     menu: {
       key: 'marinabays_menu_v1', coll: 'sync_menu',
@@ -179,6 +203,28 @@
         return { days: days };
       }
     },
+    dailyinv: {
+      key: 'marinabays_dailyinv_v1', coll: 'sync_dailyinv',
+      to: function (o) {
+        var m = {};
+        Object.keys(o.days || {}).forEach(function (d) {
+          Object.keys(o.days[d] || {}).forEach(function (sh) {
+            var b = o.days[d][sh]; if (!b) return;
+            if (b.staff || Object.keys(b.rows || {}).length) m['d:' + d + '|' + sh] = S(b);
+          });
+        });
+        Object.keys(o.sheets || {}).forEach(function (sh) { m['l:' + sh] = S(o.sheets[sh]); });
+        return m;
+      },
+      from: function (m, ex) {
+        var days = {}, sheets = {};
+        Object.keys(m).forEach(function (k) {
+          if (k.indexOf('d:') === 0) { var p = k.slice(2).split('|'); (days[p[0]] = days[p[0]] || {})[p[1]] = JSON.parse(m[k]); }
+          else if (k.indexOf('l:') === 0) sheets[k.slice(2)] = JSON.parse(m[k]);
+        });
+        return { v: 2, sheets: sheets, days: days, settings: (ex && ex.settings) || { theme: 'auto' } };   // the theme stays on each phone
+      }
+    },
     expenses: {
       key: 'marinabays_expenses_v1', coll: 'sync_expenses',
       to: function (o) {
@@ -194,6 +240,7 @@
     }
   };
   DS.inventory.merge = function (id, b, l, c) { return id.indexOf('item:') === 0 ? mergeItem(b, l, c) : null; };
+  DS.dailyinv.merge = function (id, b, l, c) { return id.indexOf('d:') === 0 ? mergeBucket(b, l, c) : null; };
   DS.expenses.merge = function (id, b, l, c) { return id.indexOf('day:') === 0 ? mergeList(b, l, c, 'id') : (id === 'cats' ? mergeList(b, l, c, null) : null); };
   function mergeRec(n, id, b, l, c) { var f = DS[n].merge; if (!f) return null; try { return f(id, b, l, c); } catch (e) { return null; } }
   function toApply(r) { return r.merge ? { id: r.id, v: r.mv, cv: r.v, d: 0 } : r; }
