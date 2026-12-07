@@ -7,6 +7,7 @@
     var D = window.MBData, esc = D.esc, S = window.MBShift, MM = window.MBMoney, $ = ctx.$, money = ctx.money, CFG = ctx.CFG;
     var PAY_KEY = 'marinabays_lastpay_v1';
     var pay = null, lastSale = null, charging = false;
+    var printed = {}, kTimer = 0;     // printed: which copies of the last sale were printed (bar, kit); kTimer: the kitchen status check
     /* Big money safety. Typed amounts are read with amt(): a number, never below 0, never above MAXAMT (so a slip of the finger like 5000000 is caught,
        not saved). Large orders and large change ask "is this right?" before the sale is saved. */
     var MAXAMT = 9999999.99, BIG_SALE = 20000, BIG_CHANGE = 5000;
@@ -99,6 +100,7 @@
     }
     function openCharge() {
       if (!ctx.cart().length) return;
+      clearInterval(kTimer);
       if (!S.current()) { openStart(); return; }
       var cfg = CFG(), m = lastMethod();
       if (!cfg.methods.some(function (x) { return x.id === m; })) m = 'cash';
@@ -149,7 +151,7 @@
       });
       if (pay.split) h += '<div class="pad"><button class="text-btn" data-split="0">Single payment</button></div>';
       if (cash) h += '<div class="quick"><button data-qc="exact">Exact</button><button data-qc="100">100</button><button data-qc="200">200</button><button data-qc="500">500</button><button data-qc="1000">1,000</button></div>';
-      if (cash) h += '<div class="totalrow"><span id="chgLabel">Change</span><span class="num" id="payChange"></span></div>';
+      if (cash) h += '<div class="chgbox" id="chgBox"><span class="chglabel" id="chgLabel">Change</span><span class="num chgnum" id="payChange"></span></div>';
       h += '<div class="err" id="amtErr" role="alert" hidden></div>';
       if (ownerMethod()) h += '<div class="ownrow"><button type="button" class="ownbtn' + (pay.owner ? ' on' : '') + '" data-own="1" aria-pressed="' + !!pay.owner + '">' + (pay.owner ? '&#10003; ' : '') + 'Owner\'s order</button>' +
         (pay.owner ? '<span class="ownnote">Paid by ' + esc(ownerMethod().name) + '. The name on the order stays the customer name.</span>' : '') + '</div>';
@@ -183,8 +185,47 @@
       if (cl) {
         cl.textContent = n.over ? 'Over by' : short ? 'Still needed' : 'Change';
         $('payChange').textContent = money(n.over ? n.nonCash - n.net : Math.abs(n.change));
-        $('payChange').style.color = (short || n.over) ? 'var(--bad)' : '';
+        $('payChange').style.color = '';
+        var cb = $('chgBox'); if (cb) cb.classList.toggle('warn', short || n.over);
       }
+    }
+    /* A pop-up in front of the sale. Resolves true for the main button, false for Back or the X. */
+    function confirmBox(title, bodyHtml, okLabel) {
+      return new Promise(function (resolve) {
+        var d = document.createElement('div');
+        d.className = 'mdl tgdlg'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', title);
+        d.innerHTML = '<div class="mdl-box tg-box"><div class="tg-head"><b class="mdl-t">' + esc(title) + '</b><button type="button" class="icon-btn" data-cb="0" aria-label="Back">&times;</button></div>' +
+          '<div class="cb-body">' + bodyHtml + '</div>' +
+          '<div class="mdl-btns"><button type="button" class="secondary" data-cb="0">Back</button><button type="button" class="primary" data-cb="1">' + esc(okLabel) + '</button></div></div>';
+        function done(v) { d.removeEventListener('click', click); d.removeEventListener('keydown', key); d.remove(); resolve(v); }
+        function click(e) { var b = e.target.closest('button[data-cb]'); if (b) done(b.getAttribute('data-cb') === '1'); }
+        function key(e) { if (e.key === 'Escape') { e.preventDefault(); done(false); } }
+        document.body.appendChild(d);
+        d.addEventListener('click', click); d.addEventListener('keydown', key);
+        var f = d.querySelector('[data-cb="1"]'); if (f) f.focus();
+      });
+    }
+    // 1. the order read back to the customer: items with options and notes, and the total
+    function readBackHtml(cart, n) {
+      var items = cart.map(function (l) {
+        var u = Number(l.price) || 0; (l.addons || []).forEach(function (a) { u += Number(a.p) || 0; });
+        var meta = []; if (l.opt) meta.push(l.opt); (l.sel || []).forEach(function (x) { if (x.v) meta.push(x.v); }); (l.addons || []).forEach(function (a) { meta.push('+ ' + a.n); });
+        return '<div class="line"><div class="l1"><b>' + esc(l.qty) + ' x ' + esc(l.name) + '</b><span class="num">' + money(u * l.qty) + '</span></div>' +
+          (meta.length ? '<div class="meta">' + esc(meta.join(', ')) + '</div>' : '') + (l.note ? '<div class="meta"><i>' + esc(l.note) + '</i></div>' : '') + '</div>';
+      }).join('');
+      var who = ctx.cust() ? '<div class="meta">Customer: ' + esc(ctx.cust()) + '</div>' : '';
+      return '<div class="meta">' + esc(S.typeText(ctx.orderType()).toUpperCase()) + '</div>' + who + items +
+        (n.d ? '<div class="line"><div class="l1"><span>Discount</span><span class="num">-' + money(n.d) + '</span></div></div>' : '') +
+        '<div class="totalrow"><span>Total</span><span class="num">' + money(n.net) + '</span></div>';
+    }
+    // 2. the payment mode and the amounts, before the sale is saved
+    function payHtml(n) {
+      var cfg = CFG(), rows = '<div class="totalrow"><span>Paid by</span><span>' + esc(methodLabel()) + '</span></div>';
+      if (pay.split) cfg.methods.forEach(function (m) { if (m.id !== 'cash' && n.amts[m.id] > 0) rows += '<div class="line"><div class="l1"><span>' + esc(m.name) + '</span><span class="num">' + money(n.amts[m.id]) + '</span></div></div>'; });
+      else if (pay.method !== 'cash' && n.amts[pay.method] > 0) rows += '<div class="line"><div class="l1"><span>' + esc(methodLabel()) + '</span><span class="num">' + money(n.net) + '</span></div></div>';
+      if (n.cashDue > 0) rows += '<div class="line"><div class="l1"><span>Cash received</span><span class="num">' + money(n.tend) + '</span></div></div>';
+      if (n.change > 0) rows += '<div class="line"><div class="l1"><span>Change</span><span class="num">' + money(n.change) + '</span></div></div>';
+      return rows + '<div class="totalrow"><span>To pay</span><span class="num">' + money(n.net) + '</span></div>';
     }
     function payText(s) {
       var parts = [];
@@ -252,6 +293,8 @@
       });
       charging = true;
       try {
+        if (!(await confirmBox('Read the order back', readBackHtml(cart, n), 'Yes, that is right'))) return;
+        if (!(await confirmBox('Confirm payment', payHtml(n), 'Charge'))) return;
         var manual = n.recs.some(function (r) { return r.id === 'manual'; }), why = '';
         if (manual) {
           var g = await MBGuard.ask({ title: 'Manual discount', detail: 'This order has an "Other discount". Total discount ' + money(n.d) + '.' });
@@ -283,8 +326,10 @@
         if (!S.addSale(sale)) { D.toast('Could not save the sale. The phone storage is full. The order is still here. Save a backup in Data and free some space.'); return; }
         if (manual) MBGuard.log('Manual discount', (sale.rno || 'Order ' + sale.n) + ' · discount ' + money(n.d) + ' of ' + money(n.gross), why);
         sale.lines.forEach(function (l) { if (l.disc && !l.di) MBGuard.log('Manual discount', (sale.rno || 'Order ' + sale.n) + ' · ' + l.name + ' · -' + money(l.disc), l.dr || ''); });
-        if (fixing && !S.refund(fixing.id, true)) D.toast('New order saved, but the old one could not be refunded. Refund it in Orders.');
-        lastSale = sale; ctx.finishOrder(); storageNudge();
+        if (fixing && !S.markCorrected(fixing.id, true, true)) D.toast('New order saved, but the old one could not be marked corrected. Mark it corrected in Orders.');
+        var kr = window.MBKitchen ? MBKitchen.send(sale) : { ok: true };
+        if (!kr.ok) D.toast('The kitchen ticket could not be saved. Storage may be full.');
+        lastSale = sale; printed = {}; ctx.finishOrder(); storageNudge();
         ctx.setMode('done'); renderDone();
         var cash = S.cashOf(sale) > 0;
         if (cfg.autoPrint) {
@@ -294,12 +339,65 @@
         if (MBPrinter.hasDrawer()) MBPrinter.openDrawer({ cash: cash, skipReceiptPrinters: cfg.autoPrint }).then(function (m) { if (m) D.toast(m); }).catch(function () {});
       } finally { charging = false; }
     }
+    function copyLabel(k) {
+      var base = k === 'bar' ? 'Print Bar Copy' : 'Print Kitchen Copy';
+      return printed[lastSale.id + k] ? 'Print Again' : base;
+    }
     function renderDone() {
-      var s = lastSale;
+      var s = lastSale, food = S.foodLines(s.lines).length > 0;
       var h = '<div class="sh-head"><div class="t"><b>Sale saved</b><span>Order ' + esc(s.n) + ' · Shift ' + s.shift + ' · ' + S.typeText(s.type) + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">' +
-        '<div class="big num">' + money(s.net) + '</div>' + (s.bp || s.tb ? '<div class="bigsub"><b>' + [s.bp ? 'Beeper ' + esc(s.bp) : '', s.tb ? 'Table ' + esc(s.tb) : ''].filter(Boolean).join(' · ') + '</b></div>' : '') + '<div class="bigsub">' + esc(payText(s)) + (s.disc ? ' · Discount ' + money(s.disc) : '') + '</div></div>' +
-        '<div class="sh-foot"><button class="secondary" id="printSale">Print again</button><button class="primary" data-close>New order</button></div>';
+        (s.change > 0 ? '<div class="bigchg-l">Change</div><div class="bigchg num">' + money(s.change) + '</div><div class="bigsub">Total ' + money(s.net) + '</div>' : '<div class="big num">' + money(s.net) + '</div>') + (s.bp || s.tb ? '<div class="bigsub"><b>' + [s.bp ? 'Beeper ' + esc(s.bp) : '', s.tb ? 'Table ' + esc(s.tb) : ''].filter(Boolean).join(' · ') + '</b></div>' : '') + '<div class="bigsub">' + esc(payText(s)) + (s.disc ? ' · Discount ' + money(s.disc) : '') + '</div></div>' +
+        '<div class="kst" id="kStat" role="status"></div>' +
+        '<div class="copies"><button class="secondary" data-pr="bar">' + copyLabel('bar') + '</button>' + (food ? '<button class="secondary" data-pr="kit">' + copyLabel('kit') + '</button>' : '') + '</div>' +
+        '</div><div class="sh-foot"><button class="secondary" id="printSale">Print again</button><button class="primary" data-close>New order</button></div>';
       $('sheet').innerHTML = h;
+      watchKitchen(s, food);
+    }
+    /* Kitchen status of the sale on the done screen: it shows Sent to kitchen once the cloud has the ticket. Checked every second for up to
+       10 minutes; a ticket not confirmed after the wait says so and offers Retry. */
+    var KST = {
+      off: ['Not sent: the kitchen screen needs the Sync page (sign in on this phone).', 1],
+      signedout: ['Not sent: sign in on the Sync page, then Retry.', 1],
+      sending: ['Sending to kitchen...', 0],
+      sent: ['Sent to kitchen', 0],
+      failed: ['Not sent yet. Check the internet and sign-in, then Retry.', 1],
+      none: ['No food on this order, nothing sent to the kitchen.', 0]
+    };
+    function paintKitchen(st) {
+      var el = $('kStat'); if (!el) return;
+      var m = KST[st] || KST.failed;
+      el.className = 'kst ' + st;
+      el.innerHTML = '<span>' + esc(m[0]) + '</span>' + (m[1] ? ' <button class="text-btn" id="kRetry">Retry</button>' : '');
+    }
+    function watchKitchen(s, food) {
+      clearInterval(kTimer);
+      var t0 = Date.now();
+      function look() {
+        var st = window.MBKitchen ? MBKitchen.status(s.id) : 'off';
+        if (food && st === 'none') st = 'failed';                       // food, but the ticket is not on this phone
+        if (!food) st = 'none';
+        if (st === 'sending' && Date.now() - t0 > MBKitchen.WAIT_MS) st = 'failed';
+        paintKitchen(st);
+        if (st === 'sent' || st === 'none' || Date.now() - t0 > 600000) clearInterval(kTimer);
+      }
+      look(); kTimer = setInterval(look, 1000);
+    }
+    function retryKitchen(s) {
+      if (window.MBKitchen) MBKitchen.retry();
+      watchKitchen(s, S.foodLines(s.lines).length > 0);
+    }
+    // a copy for the bar or the kitchen (backup). The label changes to Print Again once it has printed.
+    async function printCopy(btn) {
+      var kind = btn.getAttribute('data-pr'), s = lastSale, old = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Printing...';
+      try {
+        var m = await MBPrinter.print('pos', function (p) {
+          if (kind === 'bar') S.saleReceipt(p, s, { label: 'BAR COPY' }); else S.kitchenReceipt(p, s, 'KITCHEN COPY');
+        });
+        if (m && /^Sent to/.test(m)) printed[s.id + kind] = 1;
+        if (m) D.toast(m);
+      } catch (e) { D.toast('Could not print. Check the printer.'); }
+      finally { btn.disabled = false; btn.textContent = printed[s.id + kind] ? 'Print Again' : old; }
     }
     async function printSale(btn) {
       var old = btn.textContent; btn.disabled = true; btn.textContent = 'Printing...';
@@ -341,7 +439,11 @@
         var qc = t.closest('button[data-qc]'); if (qc) { var v = qc.getAttribute('data-qc'); pay.amt.cash = v === 'exact' ? '' : v; renderPay(); return; }
         if (t.id === 'payGo') completeSale();
       } else if (mode === 'start') { if (t.id === 'startGo') doStart(); }
-      else if (mode === 'done') { if (t.id === 'printSale') printSale(t); }
+      else if (mode === 'done') {
+        if (t.id === 'printSale') printSale(t);
+        var pb = t.closest('button[data-pr]'); if (pb && !pb.disabled) printCopy(pb);
+        if (t.closest('#kRetry') && lastSale) retryKitchen(lastSale);
+      }
     });
     $('sheet').addEventListener('keydown', function (e) {      // Enter saves the sale or starts the shift
       if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox') return;

@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js"></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
 <script src="../../shared/js/cloud.js" data-uses="sales,shifts,expenses,counter,menu,recipes,config"></script>
@@ -57,6 +58,7 @@
 </style>
 <link rel="stylesheet" href="../../shared/css/wide.css">
 <link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
 </head>
 <body class="pg-home">
 <div class="app">
@@ -70,7 +72,7 @@
     <section class="today">
       <div class="date" id="todayDate"></div>
       <div class="shiftcard" id="shiftCard"></div>
-      <div class="stats" id="stats"></div>
+      <div class="stats" id="stats" data-mgr></div>
     </section>
     <a class="bigbtn" href="../pos/">Open point of sale</a>
 
@@ -80,27 +82,28 @@
     <nav class="tiles">
       <a class="tile" href="../expenses/"><svg viewBox="0 0 24 24"><path d="M5 2v20l2.3-1.5L9.7 22l2.3-1.5 2.3 1.5 2.4-1.5L19 22V2l-2.3 1.5L14.3 2 12 3.5 9.7 2 7.3 3.5z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><b>Expenses</b><span id="tExp">Record what was spent</span></a>
       <a class="tile" href="../money-counter/"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg><b>Money counter</b><span id="tCount">Count the cash drawer</span></a>
-      <a class="tile" href="../analytics/"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><b>Analytics</b><span id="tAna">Income vs expenses</span></a>
-      <a class="tile" href="../calendar/"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><b>Calendar</b><span id="tCal">Every day at a glance</span></a>
+      <a data-mgr class="tile" href="../analytics/"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><b>Analytics</b><span id="tAna">Income vs expenses</span></a>
+      <a data-mgr class="tile" href="../calendar/"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><b>Calendar</b><span id="tCal">Every day at a glance</span></a>
     </nav>
 
     <h2 class="sec">Manage</h2>
     <nav class="links">
       <a href="../shift/"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><div class="t"><b>Shift</b><span id="tShift">Start, end and review shifts</span></div><i>&#8250;</i></a>
-      <a href="../receipts/"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><div class="t"><b>Receipts</b><span>Search, reprint, refund and share</span></div><i>&#8250;</i></a>
+      <a href="../receipts/"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><div class="t"><b>Receipts</b><span>Search, reprint, correct and share</span></div><i>&#8250;</i></a>
+      <a href="../kitchen/"><svg viewBox="0 0 24 24"><path d="M4 14h16M5 14a7 7 0 0 1 14 0"/><path d="M8 18h8"/></svg><div class="t"><b>Kitchen</b><span>Food tickets for the kitchen screen</span></div><i>&#8250;</i></a>
       <a href="../inventory/"><svg viewBox="0 0 24 24"><path d="M21 16V8l-9-5-9 5v8l9 5z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg><div class="t"><b>Inventory</b><span id="tInv">Stock list</span></div><i>&#8250;</i></a>
-      <a href="../menu/"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><div class="t"><b>Menu</b><span id="tMenu">Items, sizes, prices</span></div><i>&#8250;</i></a>
-      <a href="../recipes/"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><div class="t"><b>Recipes</b><span id="tRec">Ingredients and cost</span></div><i>&#8250;</i></a>
-      <a href="../checks/"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg><div class="t"><b>Check data</b><span id="tChk">Find records that do not make sense</span></div><i>&#8250;</i></a>
+      <a data-mgr href="../menu/"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><div class="t"><b>Menu</b><span id="tMenu">Items, sizes, prices</span></div><i>&#8250;</i></a>
+      <a data-mgr href="../recipes/"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><div class="t"><b>Recipes</b><span id="tRec">Ingredients and cost</span></div><i>&#8250;</i></a>
+      <a data-mgr href="../checks/"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg><div class="t"><b>Check data</b><span id="tChk">Find records that do not make sense</span></div><i>&#8250;</i></a>
     </nav>
 
     <h2 class="sec">Settings</h2>
     <nav class="links">
-      <a href="../settings/"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg><div class="t"><b>Settings</b><span>Payment methods, discounts, units, auto-print</span></div><i>&#8250;</i></a>
+      <a data-mgr href="../settings/"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg><div class="t"><b>Settings</b><span>Payment methods, discounts, units, auto-print</span></div><i>&#8250;</i></a>
       <a href="../printers/"><svg viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><div class="t"><b>Printers and receipts</b><span>Receipt printers and the receipt layout</span></div><i>&#8250;</i></a>
       <a href="../sync/"><svg viewBox="0 0 24 24"><path d="M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg><div class="t"><b>Sync</b><span id="syncSub">Share data between phones</span></div><i>&#8250;</i></a>
-      <a href="../security/"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><div class="t"><b>Security</b><span>PIN lock for the apps</span></div><i>&#8250;</i></a>
-      <a href="../data/"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.7-4 3-9 3s-9-1.3-9-3M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/></svg><div class="t"><b>Backup and reset</b><span>Save a backup or start fresh</span></div><i>&#8250;</i></a>
+      <a data-mgr href="../security/"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><div class="t"><b>Security</b><span>PIN lock for the apps</span></div><i>&#8250;</i></a>
+      <a data-mgr href="../data/"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.7-4 3-9 3s-9-1.3-9-3M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/></svg><div class="t"><b>Backup and reset</b><span>Save a backup or start fresh</span></div><i>&#8250;</i></a>
     </nav>
     <p class="copy">&copy; 2026 Marina Bay's Cafe. All rights reserved.</p>
   </main>
@@ -110,7 +113,9 @@
 <script src="../../shared/js/inventory-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/storage-guard.js"></script>
+<script src="../../shared/js/vault.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
+<script src="../../shared/js/sheets.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
 <script src="../../shared/js/backup.js"></script>
 <script src="../../shared/js/checks.js"></script>
@@ -118,17 +123,19 @@
 (function () {
   var D = window.MBData, S = window.MBShift, esc = D.esc, $ = function (id) { return document.getElementById(id); };
   var N = D.peso;
+  var LIM = !!(window.MBRole && MBRole.limited());   // cashier phone: no sales totals, no data reminders
+  if (window.MBRole) MBRole.onChange(function () { location.reload(); });
   var today = S.phDate(Date.now()), x = S.day(today), cur = S.current();
   $('todayDate').textContent = new Date(today + 'T00:00:00Z').toLocaleDateString('en-PH', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
   if (cur) {
     var r = S.report(cur);
     $('shiftCard').className = 'shiftcard open';
-    $('shiftCard').innerHTML = '<div><b><i class="dot"></i>Shift ' + esc(cur.no) + ' is open</b><span class="s">Since ' + esc(S.fmtTime(cur.openedAt)) + (cur.openedBy ? ' · ' + esc(cur.openedBy) : '') + '</span><span class="s">Net sales so far ' + esc(N(r.net)) + '</span></div><a href="../shift/">View</a>';
+    $('shiftCard').innerHTML = '<div><b><i class="dot"></i>Shift ' + esc(cur.no) + ' is open</b><span class="s">Since ' + esc(S.fmtTime(cur.openedAt)) + (cur.openedBy ? ' · ' + esc(cur.openedBy) : '') + '</span>' + (LIM ? '' : '<span class="s">Net sales so far ' + esc(N(r.net)) + '</span>') + '</div><a href="../shift/">View</a>';
   } else {
     $('shiftCard').innerHTML = '<div><b><i class="dot"></i>No shift is open</b><span class="s">Start a shift to take orders</span></div><a href="../shift/">Start shift</a>';
   }
-  $('stats').innerHTML =
+  if (!LIM) $('stats').innerHTML =
     '<div class="st good"><small>Net sales today</small><b class="num">' + N(x.net) + '</b></div>' +
     '<div class="st"><small>Orders today</small><b class="num">' + x.orders + '</b></div>' +
     '<div class="st"><small>Cups today</small><b class="num">' + x.drinks + '</b></div>' +
@@ -137,9 +144,9 @@
   // short lines on the tiles that tie the apps together
   var menu = D.getMenu();
   $('tShift').textContent = cur ? 'Shift ' + cur.no + ' is open' : 'No shift open';
-  var nChk = window.MBChecks ? MBChecks.count() : 0;
+  var nChk = window.MBChecks && !LIM ? MBChecks.count() : 0;
   if (nChk) { $('checkBar').hidden = false; $('checkBar').innerHTML = '<span>' + nChk + (nChk === 1 ? ' record' : ' records') + ' may not make sense</span><a href="../checks/">Review</a>'; $('tChk').textContent = nChk + ' to review'; }
-  var bk = window.MBBackup ? MBBackup.reminder(7) : null;
+  var bk = window.MBBackup && !LIM ? MBBackup.reminder(7) : null;
   if (bk) { $('bkBar').hidden = false; $('bkBar').innerHTML = '<span>' + esc(bk) + ' Save one so a lost or broken phone does not lose your sales.</span><a href="../data/">Back up</a>'; }
   $('tAna').textContent = x.net || x.expCash + x.expOnline ? 'Today ' + N(x.net - x.expCash - x.expOnline) + ' profit' : 'Income vs expenses';
   var t = new Date(today + 'T00:00:00Z'), mo = S.month(t.getUTCFullYear(), t.getUTCMonth()).total;
@@ -149,7 +156,7 @@
   var invN = window.MBDailyInv ? MBDailyInv.summary(today).done : 0;
   $('tInv').textContent = invN ? invN + (invN === 1 ? ' item counted today' : ' items counted today') : 'Daily count sheets';
   $('tRec').textContent = D.getRecipes().recipes.length ? D.getRecipes().recipes.length + ' recipes' : 'Ingredients and cost';
-  $('tMenu').textContent = menu.items.length + ' items in ' + menu.categories.length + ' sections';
+  $('tMenu').textContent = menu.items.length + (menu.items.length === 1 ? ' item in ' : ' items in ') + menu.categories.length + (menu.categories.length === 1 ? ' section' : ' sections');
 
   if (window.MBSecurity && MBSecurity.enabled()) { var lb = $('lockBtn'); lb.hidden = false; lb.onclick = function () { MBSecurity.lockNow(); }; }
   if (window.MBCloud) {

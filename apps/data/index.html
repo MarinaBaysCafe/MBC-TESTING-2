@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js" data-manager-only></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
 <script src="../../shared/js/cloud.js" data-uses=""></script>
@@ -25,25 +26,41 @@
 </style>
 <link rel="stylesheet" href="../../shared/css/wide.css">
 <link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
 </head>
 <body class="pg-narrow">
 <div class="app">
   <div class="top">
     <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
     <div><b>Marina Bay's Cafe</b><span class="sub">Backup and reset</span></div>
-    <nav class="apps" aria-label="Apps"><a href="../home/">All apps</a></nav>
+    <nav class="apps" aria-label="Apps"><a href="../home/">Home</a></nav>
   </div>
 
   <main id="main">
     <div class="sect">What is saved on this device</div>
     <div id="stats"></div>
 
+    <div class="sect">Safety copy of orders</div>
+    <p class="sub-note" id="vaultInfo">Checking...</p>
+    <button class="prow" id="vaultRestore" hidden><div class="what"><b>Put back missing orders</b><span class="s" id="vaultRestoreSub"></span></div><i>&#8250;</i></button>
+    <button class="prow" id="vaultDownload" hidden><div class="what"><b>Download the safety copy</b><span class="s">Every order kept in the safety copy, in one file</span></div><i>&#8250;</i></button>
+
     <div class="sect">Backup</div>
+    <div class="frow"><label for="backupPw">Backup password (optional)</label><input class="field" id="backupPw" type="password" autocomplete="new-password" placeholder="6 or more characters, or leave empty"></div>
+    <p class="sub-note">With a password the backup file is locked, so a lost phone or a shared file cannot be read. Keep the password safe. Nobody can open the file without it, not even us. To restore a locked file, type its password in this box first.</p>
     <button class="prow" id="backup"><div class="what"><b>Save a backup of everything</b><span class="s">Everything saved on this device in one file: menu, inventory, recipes, sales, shifts, counts, expenses, settings. The PIN is not included.</span></div><i>&#8250;</i></button>
     <button class="prow" id="restore"><div class="what"><b>Restore from a backup</b><span class="s">Checks the file first, then replaces the data on this device with it</span></div><i>&#8250;</i></button>
     <button class="prow" id="undoRestore" hidden><div class="what"><b>Undo the last restore</b><span class="s" id="undoSub"></span></div><i>&#8250;</i></button>
     <p class="warn" id="restoreMsg" role="alert" hidden></p>
     <input type="file" id="file" accept=".json,application/json" hidden>
+
+    <div class="sect">Google Sheets</div>
+    <p class="sub-note">Every order is also written to a Google Sheet, one row per item, as soon as there is internet. The sheet is a report copy; nothing is read back from it. Setup steps are in docs/google-sheets/README.md. The address and secret code stay on this phone only (not in backups, not in cloud sync).</p>
+    <div class="frow"><label for="shUrl">Web app URL</label><input class="field" id="shUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec"></div>
+    <div class="frow"><label for="shToken">Secret code</label><input class="field" id="shToken" type="password" autocomplete="off" placeholder="The TOKEN you set in the script"></div>
+    <label class="check"><input type="checkbox" id="shOn"> Send orders to Google Sheets</label>
+    <p class="sub-note" id="shStatus" role="status">Not set up.</p>
+    <div class="btnrow2"><button class="btn" id="shSave" type="button">Save</button><button class="btn" id="shTest" type="button">Test connection</button><button class="btn" id="shNow" type="button">Send now</button><button class="btn" id="shPast" type="button">Send past orders</button></div>
 
     <div class="sect">Start fresh</div>
     <p class="sub-note">Choose what to set back to zero. The menu items and recipes are kept unless you tick them.</p>
@@ -65,14 +82,55 @@
 <script src="../../shared/js/inventory-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/storage-guard.js"></script>
+<script src="../../shared/js/vault.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
+<script src="../../shared/js/sheets.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
 <script src="../../shared/js/backup.js"></script>
 <script>
 (function () {
   var D = window.MBData, S = window.MBShift, $ = function (id) { return document.getElementById(id); };
   var KEYS = { menu: 'marinabays_menu_v1', inventory: 'marinabays_inventory_v1', recipes: 'marinabays_recipes_v1', counter: 'marinabays_money_v1',
-               expenses: 'marinabays_expenses_v1', sales: 'marinabays_sales_v1', shifts: 'marinabays_shifts_v1', config: 'marinabays_config_v1', invlog: 'marinabays_invlog_v2' };
+               expenses: 'marinabays_expenses_v1', sales: 'marinabays_sales_v1', shifts: 'marinabays_shifts_v1', config: 'marinabays_config_v1', invlog: 'marinabays_invlog_v2', kitchen: 'marinabays_kitchen_v1' };
+
+
+  /* ---------- Google Sheets ---------- */
+  (function () {
+    var H = window.MBSheets; if (!H) return;
+    function when(t) { return t ? new Date(t).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
+    function paintSheets() {
+      var s = H.status(), c = H.config(), t;
+      if (!c.on) t = 'Off. Orders are not sent.';
+      else if (!s.ready) t = 'Not ready: the web address must start with https://script.google.com/macros/s/ and end with /exec, and the secret code is needed.';
+      else {
+        t = (s.waiting ? s.waiting + (s.waiting === 1 ? ' order is' : ' orders are') + ' waiting to be sent. ' : 'All recent orders are in the sheet. ') +
+          (s.deleting ? s.deleting + ' deleted to mark. ' : '') + (s.last ? 'Last sent ' + when(s.last) + '. ' : '') + (s.err ? 'Last problem: ' + s.err : '');
+      }
+      $('shStatus').textContent = t;
+    }
+    var c0 = H.config(); $('shUrl').value = c0.url; $('shToken').value = c0.token; $('shOn').checked = c0.on;
+    function save() { H.configure({ url: $('shUrl').value, token: $('shToken').value, on: $('shOn').checked }); paintSheets(); }
+    $('shSave').onclick = function () { save(); D.toast('Saved'); };
+    $('shOn').onchange = save;
+    $('shTest').onclick = async function () {
+      save(); var b = $('shTest'); b.disabled = true; b.textContent = 'Testing...';
+      var r = await H.test(); b.disabled = false; b.textContent = 'Test connection';
+      $('shStatus').textContent = r.ok ? 'Connected to "' + r.name + '". ' + r.orders + ' rows in the Orders tab.' : 'Could not connect: ' + r.error;
+    };
+    $('shNow').onclick = async function () {
+      save(); var b = $('shNow'); b.disabled = true; b.textContent = 'Sending...';
+      var r = await H.send(); b.disabled = false; b.textContent = 'Send now'; paintSheets(); D.toast(r.offline ? 'No internet' : r.sent + ' sent');
+    };
+    $('shPast').onclick = async function () {
+      save(); var n = H.countPast();
+      if (!H.ready()) { D.toast('Turn it on and fill in both boxes first'); return; }
+      if (!n) { D.toast('Nothing to send'); return; }
+      if (!(await S.ask('Sends ' + n + (n === 1 ? ' order' : ' orders') + ' that are not in the sheet yet. Orders already in the sheet are replaced, never doubled. It can take a minute.', 'Send', 'Send past orders?'))) return;
+      var b = $('shPast'); b.disabled = true; b.textContent = 'Sending...';
+      var r = await H.sendAll(); b.disabled = false; b.textContent = 'Send past orders'; paintSheets(); D.toast(r.offline ? 'No internet' : r.sent + ' sent');
+    };
+    paintSheets(); setInterval(paintSheets, 4000);
+  })();
 
   var protectedText = 'checking...';
   if (window.MBStorage) MBStorage.persist().then(function (p) { protectedText = p === true ? 'Yes' : (p === false ? 'No. Install the app to the home screen to help' : 'Not known on this browser'); paintStats(); });
@@ -87,6 +145,7 @@
       ['Days with records', String(days)],
       ['Last backup file saved', lastBackupText()],
       ['Storage used', window.MBStorage ? MBStorage.text() : 'not known'],
+      ['Room left for orders', window.MBStorage && MBStorage.forecastText() ? MBStorage.forecastText().replace('Room for ', '') : 'not enough orders yet to tell'],
       ['Protected from automatic cleanup', protectedText]
     ];
     $('stats').innerHTML = rows.map(function (r) { return '<div class="stat"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; }).join('');
@@ -103,13 +162,24 @@
     if (u) $('undoSub').textContent = 'Puts back the data from before the restore of ' + new Date(u.t).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   }
   function say(msg) { $('restoreMsg').textContent = msg || ''; $('restoreMsg').hidden = !msg; }
-  $('backup').onclick = function () { say(''); MBBackup.save(); D.toast('Backup saved'); paintStats(); };
+  $('backup').onclick = async function () {
+    say(''); var pw = $('backupPw').value;
+    if (!pw) { MBBackup.save(); D.toast('Backup saved'); paintStats(); return; }
+    try { await MBBackup.saveLocked(pw); $('backupPw').value = ''; D.toast('Locked backup saved'); paintStats(); }
+    catch (e) { say(e.message || 'The locked backup could not be saved.'); }
+  };
   $('restore').onclick = function () { say(''); $('file').click(); };
   $('file').onchange = function (e) {
     var f = e.target.files[0]; if (!f) return;
     var rd = new FileReader();
     rd.onload = async function () {
-      var c = MBBackup.check(rd.result);
+      var text = rd.result;
+      if (MBBackup.isEncrypted(text)) {
+        if (!$('backupPw').value) { say('This backup is locked. Type its password in the Backup password box, then choose the file again.'); $('file').value = ''; return; }
+        try { text = await MBBackup.decrypt(text, $('backupPw').value); } catch (e) { say(e.message || 'The file could not be opened.'); $('file').value = ''; return; }
+        $('backupPw').value = '';
+      }
+      var c = MBBackup.check(text);
       if (!c.ok) { say(c.error); $('file').value = ''; return; }
       var when = String(c.savedAt || '').slice(0, 10), cloud = window.MBCloud && window.MBCloud.status().user;
       var go = await S.ask('Replace the data on this device with this backup' + (when ? ' (saved ' + when : ' (') + ', ' + c.sales + (c.sales === 1 ? ' order' : ' orders') + ')? A copy of what is here now is kept so you can undo.' + (cloud ? ' You are signed in to cloud sync, so the restored data will also go to your other devices.' : ''), 'Restore', 'Restore this backup?');
@@ -132,9 +202,10 @@
   $('confirmText').addEventListener('input', function () { $('resetBtn').disabled = $('confirmText').value.trim().toUpperCase() !== 'RESET'; });
   $('resetBtn').onclick = function () {
     var did = [];
+    var wipeVault = $('rSales').checked && window.MBVault ? window.MBVault.wipe() : Promise.resolve();      // the safety copy is set to zero too, or the old orders would come back as "missing"
     if ($('rSales').checked) {
       localStorage.setItem(KEYS.sales, JSON.stringify({ sales: [] }));
-      localStorage.setItem(KEYS.shifts, JSON.stringify({ nextNo: 1, cur: null, hist: [] })); did.push('sales and shifts');
+      localStorage.setItem(KEYS.shifts, JSON.stringify({ nextNo: 1, cur: null, hist: [] })); localStorage.setItem(KEYS.kitchen, JSON.stringify({ tickets: [] })); did.push('sales and shifts');
     }
     if ($('rCounter').checked) { localStorage.setItem(KEYS.counter, JSON.stringify({})); did.push('counts'); }
     if ($('rExp').checked) {
@@ -149,10 +220,31 @@
     try { sessionStorage.removeItem('marinabays_cart_v1'); localStorage.removeItem('marinabays_cart_v1'); } catch (e) {}
     $('confirmText').value = ''; $('resetBtn').disabled = true;
     D.toast(did.length ? 'Set to zero: ' + did.join(', ') : 'Nothing was ticked');
-    setTimeout(function () { location.reload(); }, 900);
+    Promise.all([wipeVault, new Promise(function (r) { setTimeout(r, 900); })]).then(function () { location.reload(); });
   };
 
-  paintStats();
+  /* ---------- safety copy (vault) ---------- */
+  function liveIds() { return S.sales().map(function (x) { return x.id; }); }
+  function paintVault() {
+    var V = window.MBVault, box = $('vaultInfo'); if (!V) { box.textContent = 'The safety copy is not available in this browser.'; return; }
+    V.idle().then(function () { return V.info(liveIds()); }).then(function (i) {
+      if (!i.ok) { box.textContent = 'The safety copy is not available in this browser (' + (i.error || 'unknown') + ').'; return; }
+      box.textContent = i.kept + ' order' + (i.kept === 1 ? ' is' : 's are') + ' kept in the safety copy. ' + (i.missing ? i.missing + ' of them ' + (i.missing === 1 ? 'is' : 'are') + ' not in the normal saved data.' : 'All of them are in the normal saved data.');
+      $('vaultRestore').hidden = !i.missing; $('vaultRestoreSub').textContent = i.missing + ' order' + (i.missing === 1 ? '' : 's') + ' only in the safety copy. Orders you deleted are not put back.';
+      $('vaultDownload').hidden = !i.kept;
+    });
+  }
+  $('vaultRestore').onclick = function () {
+    window.MBVault.missing(liveIds()).then(function (list) { var n = S.restoreOrders(list); D.toast(n < 0 ? 'Storage is full. Nothing was put back.' : n + ' order' + (n === 1 ? '' : 's') + ' put back'); if (n > 0) window.MBVault.clearFailFlag(); paintVault(); paintStats(); });
+  };
+  $('vaultDownload').onclick = function () {
+    window.MBVault.exportAll().then(function (o) {
+      var a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' }));
+      a.href = u; a.download = 'marinabays-safety-copy-' + S.phDate(Date.now()) + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
+    });
+  };
+
+  paintStats(); paintVault();
   if (window.MBCloud) window.MBCloud.onStatus(paintStats);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('../../sw.js').catch(function () {});

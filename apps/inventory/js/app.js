@@ -5,7 +5,7 @@
  *   const app = mountInventoryApp(document.getElementById("inventory"), { storageKey: "myapp_inventory" });
  *
  * Options: store (bring your own), storageKey, logoSrc, initialTab, initialDate ("YYYY-MM-DD"),
- * homeHref (the logo and an "All apps" link go there).
+ * homeHref (the logo and a Home button go there).
  * Everything is scoped to `root` (class prefix inv-, CSS vars --inv-*). No globals.
  */
 import { STORAGE_KEY, TABS, SHEET_BY_ID } from "./config.js";
@@ -31,9 +31,9 @@ export function mountInventoryApp(root, options = {}) {
   root.classList.add("inv-app");
   root.innerHTML = `
     <header class="inv-top"><div class="inv-top__in">
-      <div class="inv-brand">${options.homeHref ? `<a class="inv-homelink" href="${esc(options.homeHref)}" aria-label="All apps">${logoImg}</a>` : logoImg}
-        <div class="inv-brand__txt"><div class="inv-brand__t">Daily inventory</div><div class="inv-brand__s" data-slot="sub"></div></div>
-        ${options.homeHref ? `<a class="inv-allapps" href="${esc(options.homeHref)}">All apps</a>` : ""}</div>
+      <div class="inv-brand">${options.homeHref ? `<a class="inv-homelink" href="${esc(options.homeHref)}" aria-label="Home">${logoImg}</a>` : logoImg}
+        <div class="inv-brand__txt"><div class="inv-brand__t">Marina Bay's Cafe</div><div class="inv-brand__s" data-slot="sub"></div></div>
+        ${options.homeHref ? `<a class="inv-allapps" href="${esc(options.homeHref)}">Home</a>` : ""}</div>
       <div data-slot="bar"></div>
     </div></header>
     <main class="inv-main"><div class="inv-controls" data-slot="controls"></div><div data-slot="body"></div></main>
@@ -77,7 +77,7 @@ export function mountInventoryApp(root, options = {}) {
       if (b.dataset.tab === state.tab) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     });
-    els.sub.textContent = SUBTITLE[state.tab] || SHEET_BY_ID[state.tab].name + " count";
+    els.sub.textContent = "Inventory · " + (SUBTITLE[state.tab] || SHEET_BY_ID[state.tab].name + " count");
     view().mount();
   }
 

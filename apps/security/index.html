@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js" data-manager-only></script>
 <script src="../../shared/js/quota.js"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="author" content="Marina Bay's Cafe">
@@ -24,13 +25,14 @@
 </style>
 <link rel="stylesheet" href="../../shared/css/wide.css">
 <link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
 </head>
 <body class="pg-narrow">
 <div class="app">
   <div class="top">
     <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
     <div><b>Marina Bay's Cafe</b><span class="sub">Security</span></div>
-    <nav class="apps" aria-label="Apps"><a href="../home/">All apps</a></nav>
+    <nav class="apps" aria-label="Apps"><a href="../home/">Home</a></nav>
   </div>
 
   <main id="main">
@@ -70,6 +72,26 @@
       <div class="msg" id="chMsg"></div>
       <div class="actions"><button class="primary" id="changeBtn">Change PIN</button></div>
 
+      <div class="sect">Manager PIN</div>
+      <p class="sub-note">A second PIN that only the manager knows. Delete, correct, mark corrected and manual discount ask for it instead of the lock PIN, so a cashier who knows the lock PIN cannot approve them. The Activity log marks every line it approved.</p>
+      <div id="mgrOff">
+        <div class="frow"><label for="mgrAuth">Lock PIN</label><input class="field pin-field" id="mgrAuth" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+        <div class="frow"><label for="mgrNew">Manager PIN</label><input class="field pin-field" id="mgrNew" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="4 to 6 digits, not the lock PIN"></div>
+        <div class="frow"><label for="mgrNew2">Repeat manager PIN</label><input class="field pin-field" id="mgrNew2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div>
+        <div class="msg" id="mgrOffMsg"></div>
+        <div class="actions"><button class="primary" id="mgrSet">Set manager PIN</button></div>
+      </div>
+      <div id="mgrOn" hidden>
+        <div class="frow"><label for="mgrCur">Current manager PIN</label><input class="field pin-field" id="mgrCur" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+        <div class="frow"><label for="mgrChg">New manager PIN</label><input class="field pin-field" id="mgrChg" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div>
+        <div class="frow"><label for="mgrChg2">Repeat new manager PIN</label><input class="field pin-field" id="mgrChg2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div>
+        <div class="msg" id="mgrChMsg"></div>
+        <div class="actions"><button class="primary" id="mgrChange">Change manager PIN</button></div>
+        <div class="frow"><label for="mgrRm">Manager PIN or recovery code</label><input class="field" id="mgrRm" type="password" autocomplete="off" placeholder="To turn it off"></div>
+        <div class="msg" id="mgrRmMsg"></div>
+        <div class="actions"><button class="text-btn danger" id="mgrRemove">Turn off manager PIN</button></div>
+      </div>
+
       <div class="sect">Turn off the lock</div>
       <div class="frow"><label for="offPin">Current PIN</label><input class="field pin-field" id="offPin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></div>
       <div class="msg" id="rmMsg"></div>
@@ -78,14 +100,14 @@
 
     <div class="sect">What the PIN does</div>
     <div class="about">
-      <p>It stops a person who picks up this phone or tablet from opening the apps. It also asks for the PIN before a refund, a delete, a correction or a manual discount.</p>
+      <p>It stops a person who picks up this phone or tablet from opening the apps. It also asks for the PIN before a delete, a correction or a manual discount.</p>
     </div>
     <div class="sect">What the PIN does not do</div>
     <div class="about">
-      <p><b>It is one PIN for everyone.</b> The app cannot tell who typed it. The Activity log shows the cashier of the open shift, not the person who entered the PIN.</p>
+      <p><b>The lock PIN is one PIN for everyone who uses the device.</b> The app cannot tell who typed it. Set a manager PIN, known only to the manager, so deletes, corrections and manual discounts need a second PIN. The Activity log shows the cashier of the open shift, and marks the lines a manager PIN approved.</p>
       <p><b>It does not hide or lock the records.</b> Sales, expenses and the menu are saved in this browser as plain text. Someone who knows how to use the browser's developer tools, or who can open the browser's settings, can read or change them without the PIN.</p>
       <p><b>Clearing the browser's site data removes the PIN</b> together with the records. The apps then open with no lock.</p>
-      <p><b>It lives on this device only.</b> Each phone has its own PIN. Cloud sync does not carry it. A backup file does not contain it either, but the backup file holds all your sales in readable text, so keep it private.</p>
+      <p><b>It lives on this device only.</b> Each phone has its own PIN. Cloud sync does not carry it. A backup file does not contain it either, but a normal backup file holds all your sales in readable text, so keep it private. In Data you can save a locked backup with a password instead.</p>
       <p><b>The recovery code removes the PIN.</b> Anyone who has it can turn the lock off. Never share it.</p>
       <p>Think of the PIN as a lock on a cash drawer in a shop you trust, not a vault. For real protection from staff you do not trust, do not leave a phone with the apps unlocked, and check the Activity log and shift reports.</p>
     </div>
@@ -114,6 +136,7 @@
     $('v-off').classList.toggle('on', !on && !showCode);
     $('v-on').classList.toggle('on', on && !showCode);
     $('noHash').hidden = S.canHash();
+    $('mgrOff').hidden = S.hasManager(); $('mgrOn').hidden = !S.hasManager();
     $('auto').value = String(S.auto() === undefined ? 10 : S.auto());
     if (!$('auto').value) $('auto').value = '10';
   }
@@ -142,6 +165,25 @@
       ['curPin', 'chPin', 'chPin2'].forEach(function (i) { $(i).value = ''; }); msg('chMsg', '');
       showCode = true; paint(); window.scrollTo(0, 0);
     } catch (e) { msg('chMsg', e.message || 'Could not change the PIN.'); }
+  };
+  $('mgrSet').onclick = async function () {
+    var a = $('mgrNew').value, b = $('mgrNew2').value;
+    if (!digits(a)) { msg('mgrOffMsg', 'The manager PIN must be 4 to 6 digits.'); return; }
+    if (a !== b) { msg('mgrOffMsg', 'The two manager PINs do not match.'); return; }
+    try { await S.setManagerPin(a, $('mgrAuth').value); ['mgrAuth', 'mgrNew', 'mgrNew2'].forEach(function (i) { $(i).value = ''; }); msg('mgrOffMsg', ''); paint(); D.toast('Manager PIN is on'); }
+    catch (e) { msg('mgrOffMsg', e.message || 'Could not set the manager PIN.'); }
+  };
+  $('mgrChange').onclick = async function () {
+    var a = $('mgrChg').value, b = $('mgrChg2').value;
+    if (!digits(a)) { msg('mgrChMsg', 'The new manager PIN must be 4 to 6 digits.'); return; }
+    if (a !== b) { msg('mgrChMsg', 'The new manager PINs do not match.'); return; }
+    try { await S.setManagerPin(a, $('mgrCur').value); ['mgrCur', 'mgrChg', 'mgrChg2'].forEach(function (i) { $(i).value = ''; }); msg('mgrChMsg', ''); D.toast('Manager PIN changed'); }
+    catch (e) { msg('mgrChMsg', e.message || 'Could not change the manager PIN.'); }
+  };
+  $('mgrRemove').onclick = async function () {
+    if (!confirm('Turn off the manager PIN? Corrections and deletes will use the lock PIN again.')) return;
+    if (!(await S.removeManagerPin($('mgrRm').value))) { msg('mgrRmMsg', 'That PIN or recovery code is not right.'); return; }
+    $('mgrRm').value = ''; msg('mgrRmMsg', ''); paint(); D.toast('Manager PIN is off');
   };
   $('removeBtn').onclick = async function () {
     if (!(await S.verify($('offPin').value))) { msg('rmMsg', 'The current PIN is not right.'); return; }

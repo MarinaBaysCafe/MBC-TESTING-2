@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js"></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/util.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
@@ -136,13 +137,14 @@
 </style>
 <link rel="stylesheet" href="../../shared/css/wide.css">
 <link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
 </head>
 <body class="pg-counter">
 <div class="app">
   <div class="top">
     <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
     <div><b>Marina Bay's Cafe</b><span class="sub">Money counter</span></div>
-    <nav class="apps" aria-label="Apps"><a href="../analytics/">Analytics</a><a href="../home/">All apps</a></nav>
+    <nav class="apps" aria-label="Apps"><a href="../home/">Home</a></nav>
   </div>
 
   <main id="main">
@@ -170,9 +172,7 @@
         </div>
       </div>
       <button class="mb-print" id="printBtn">Print receipt</button>
-      <a class="exp-link" href="../expenses/">Add or view expenses for this day</a>
-      <a class="exp-link" href="../shift/">End shift and print the shift report</a>
-      <a class="exp-link" id="calLink" href="../calendar/">See this day in the calendar</a>
+      <div class="btnrow2"><a class="btn" href="../expenses/">Expenses for this day</a><a class="btn" href="../shift/">End shift</a><a class="btn" id="calLink" data-mgr href="../calendar/">Day summary</a></div>
       <button class="link-btn" id="clear">Clear this day</button>
     </section>
 

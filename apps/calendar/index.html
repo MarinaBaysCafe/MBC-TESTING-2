@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js" data-manager-only></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
 <script src="../../shared/js/cloud.js" data-uses="sales,shifts,expenses,counter"></script>
@@ -65,13 +66,14 @@
 </style>
 <link rel="stylesheet" href="../../shared/css/wide.css">
 <link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
 </head>
 <body class="pg-calendar">
 <div class="app">
   <div class="top">
     <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
     <div><b>Marina Bay's Cafe</b><span class="sub">Calendar</span></div>
-    <nav class="apps" aria-label="Apps"><a href="../analytics/">Analytics</a><a href="../home/">All apps</a></nav>
+    <nav class="apps" aria-label="Apps"><a data-mgr href="../analytics/">Analytics</a><a href="../home/">Home</a></nav>
   </div>
 
   <main id="main">
@@ -98,6 +100,7 @@
 
 <script src="../../shared/js/inventory-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
+<script src="../../shared/js/vault.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
 <script>
@@ -141,7 +144,7 @@
     if (!any) h += '<div class="none">Nothing recorded for this day.</div>';
     else {
       h += '<div class="cards"><div class="card good"><small>Net sales</small><b class="num">' + N(x.net) + '</b></div><div class="card out"><small>Expenses</small><b class="num">' + N(x.expCash + x.expOnline) + '</b></div></div>';
-      h += '<div class="sect">Sales</div>' + row('Orders', String(x.orders)) + row('Gross sales', N(x.gross)) + row('Refunds', N(x.refunds)) + row('Discounts', N(x.discounts)) +
+      h += '<div class="sect">Sales</div>' + row('Orders', String(x.orders)) + row('Gross sales', N(x.gross)) + row('Corrected orders', N(x.corrected)) + row('Discounts', N(x.discounts)) +
         row('Net sales', N(x.net), 1) + row('Cash', N(x.cash)) + row('E-wallet', N(x.ewallet)) + row('Net after expenses', sg(x.after).replace('+', ''), 1, '', x.after < 0 ? 'neg' : '');
       h += '<div class="sect">Shifts</div>';
       h += x.shifts.length ? x.shifts.map(function (s) {
@@ -159,7 +162,7 @@
       h += ck.length ? ck.map(function (k) { return row(k, String(x.cups[k])); }).join('') + lk.map(function (k) { return row(k, String(x.lids[k])); }).join('') : '<div class="none">No drinks sold.</div>';
     }
     h += invHtml();
-    h += '<div class="links"><a href="../money-counter/?date=' + selected + '">Money counter</a><a href="../expenses/?date=' + selected + '">Expenses</a><a href="../shift/">Shift</a><a href="../pos/">POS</a></div>';
+    h += '<div class="links"><a class="btn" href="../money-counter/?date=' + selected + '">Money counter</a><a class="btn" href="../expenses/?date=' + selected + '">Expenses</a><a class="btn" href="../shift/">Shift</a><a class="btn" href="../pos/">POS</a></div>';
     $('dayPanel').innerHTML = h;
   }
 
@@ -173,7 +176,7 @@
       h += '<a class="rrow" href="../inventory/?tab=' + k + '&date=' + selected + '"><span>' + SHEET_NAME[k] + (x.staff ? '<small>Counted by ' + esc(x.staff) + '</small>' : '') + '</span><span class="num">' +
         (x.done ? x.done + ' counted' : 'Not counted') + '</span></a>';
     });
-    return h + '<div class="links" style="padding-bottom:4px"><a href="../inventory/?tab=out&date=' + selected + '">Print or copy this day</a></div>';
+    return h + '<div class="links" style="padding-bottom:4px"><a class="btn" href="../inventory/?tab=out&date=' + selected + '">Print or copy this day</a></div>';
   }
 
   $('days').addEventListener('click', function (e) {

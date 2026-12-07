@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js" data-manager-only></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
 <script src="../../shared/js/cloud.js" data-uses="sales,shifts,expenses,counter"></script>
@@ -51,13 +52,14 @@
 </style>
 <link rel="stylesheet" href="../../shared/css/wide.css">
 <link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
 </head>
 <body class="pg-narrow">
 <div class="app">
   <div class="top">
     <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
     <div><b>Marina Bay's Cafe</b><span class="sub">Analytics</span></div>
-    <nav class="apps" aria-label="Apps"><a href="../calendar/">Calendar</a><a href="../home/">All apps</a></nav>
+    <nav class="apps" aria-label="Apps"><a data-mgr href="../calendar/">Calendar</a><a href="../home/">Home</a></nav>
   </div>
   <main id="main">
     <div class="chips2" id="chips">
@@ -65,13 +67,14 @@
     </div>
     <div class="daterow" id="custom" hidden><input type="date" id="from"><span>to</span><input type="date" id="to"></div>
     <div id="body"></div>
-    <p class="note2">Income is net sales (after discounts and refunds). Expenses are everything in the Expenses app, cash and online. Profit is income less expenses.</p>
+    <p class="note2">Income is net sales (after discounts; corrected orders are not counted). Expenses are everything in the Expenses app, cash and online. Profit is income less expenses.</p>
   </main>
 </div>
 <script src="../../shared/js/menu-default.js"></script>
 <script src="../../shared/js/inventory-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/money.js"></script>
+<script src="../../shared/js/vault.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
 <script>
@@ -138,12 +141,12 @@
     return o + '</svg>';
   }
   function legend(items) { return '<div class="legend">' + items.map(function (i) { return '<span><i style="background:' + i[1] + '"></i>' + i[0] + '</span>'; }).join('') + '</div>'; }
-  // discounts given in the chosen period (refunded orders are not counted)
+  // discounts given in the chosen period (corrected orders are not counted)
   function discountBox() {
     var M = window.MBMoney, tot = 0, gross = 0, cnt = 0, byType = {}, byEmp = {}, byItem = {};
     function add(o, k, c) { o[k] = (o[k] || 0) + c; }
     S.sales().forEach(function (s) {
-      if (s.ref) return; var k = S.phDate(s.t); if (k < from || k > to) return;
+      if (s.cor) return; var k = S.phDate(s.t); if (k < from || k > to) return;
       gross += Number(s.gross) || 0;
       var dC = M.toC(s.disc || 0); if (dC <= 0) return;
       tot += dC; cnt++;
@@ -158,7 +161,7 @@
     function rows(o) { return Object.keys(o).map(function (k) { return { t: k, v: M.fromC(o[k]) }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 8); }
     function sub(t) { return '<h4>' + t + '</h4>'; }
     return '<div class="box"><h3>Discounts</h3><p class="why">' + N(M.fromC(tot)) + ' given on ' + cnt + (cnt === 1 ? ' order' : ' orders') +
-      (gross ? ' (' + (tot / M.toC(gross) * 100).toFixed(1) + '% of sales before discounts)' : '') + '. Refunded orders are not counted. The employee is the one who opened the shift.</p>' +
+      (gross ? ' (' + (tot / M.toC(gross) * 100).toFixed(1) + '% of sales before discounts)' : '') + '. Corrected orders are not counted. The employee is the one who opened the shift.</p>' +
       sub('By type') + hbars(rows(byType), OUT, N) + sub('By employee') + hbars(rows(byEmp), OUT, N) + sub('By item') + hbars(rows(byItem), OUT, N) + '</div>';
   }
 
@@ -167,7 +170,7 @@
     return rows.map(function (r) { return '<div class="hbar"><span>' + esc(r.t) + (r.s ? ' <small>' + esc(r.s) + '</small>' : '') + '</span><span class="num">' + fmt(r.v) + '</span><div class="t"><i style="width:' + (r.v / m * 100).toFixed(1) + '%;background:' + color + '"></i></div></div>'; }).join('');
   }
 
-  /* ---------- sales breakdowns: orders of the chosen period, refunded orders left out (they show under refunds, on the day of the refund) ---------- */
+  /* ---------- sales breakdowns: orders of the chosen period, corrected orders left out (they show under corrections, on the day of the correction) ---------- */
   function salesBoxes() {
     var menuCat = {}, cats = {}, bands = {}, items = {}, methods = {}, cashiers = {}, addons = {}, disc = {}, refs = {}, orders = 0, drinks = 0, withAdd = 0, h = '';
     D.getMenu().items.forEach(function (it) { menuCat[it.name] = it.cat; });
@@ -187,7 +190,7 @@
     function box(t, why, inner) { return '<div class="box"><h3>' + t + '</h3>' + (why ? '<p class="why">' + why + '</p>' : '') + inner + '</div>'; }
     S.sales().forEach(function (s) {
       var emp = s.emp || 'Not recorded';
-      if (s.ref) { var rk = S.phDate(s.refT || s.t); if (rk >= from && rk <= to) bump(refs, emp, Number(s.net) || 0, 1); return; }
+      if (s.cor) { var rk = S.phDate(s.corT || s.t); if (rk >= from && rk <= to) bump(refs, emp, Number(s.net) || 0, 1); return; }
       var k = S.phDate(s.t); if (k < from || k > to) return;
       orders++;
       var c = S.cashOf(s);
@@ -216,8 +219,8 @@
     }
     var dr = rowsOf(disc, function (k, x) { return { t: k, v: S.r2(x.v), s: x.n + (x.n === 1 ? ' order' : ' orders') }; });
     var rr = rowsOf(refs, function (k, x) { return { t: k, v: S.r2(x.v), s: x.n + (x.n === 1 ? ' order' : ' orders') }; });
-    h += box('Refunds and discounts by cashier', 'The cashier is the employee who opened the shift of the order. Refunds are counted on the day they were made.',
-      (dr.length || rr.length) ? sub('Discounts') + (dr.length ? hbars(dr, OUT, N) : '<p class="why">None.</p>') + sub('Refunds') + (rr.length ? hbars(rr, OUT, N) : '<p class="why">None.</p>') : '<p class="why">No discounts or refunds in this period.</p>');
+    h += box('Corrected orders and discounts by cashier', 'The cashier is the employee who opened the shift of the order. Corrected orders are counted on the day they were corrected.',
+      (dr.length || rr.length) ? sub('Discounts') + (dr.length ? hbars(dr, OUT, N) : '<p class="why">None.</p>') + sub('Corrected orders') + (rr.length ? hbars(rr, OUT, N) : '<p class="why">None.</p>') : '<p class="why">No discounts or corrected orders in this period.</p>');
     return h;
   }
 
@@ -265,7 +268,7 @@
     // how people pay and order type
     var dine = 0, take = 0, orders = 0, rev = 0, hours = {}, items = {};
     S.sales().forEach(function (s) {
-      var d = S.phDate(s.t); if (d < from || d > to || s.ref) return;
+      var d = S.phDate(s.t); if (d < from || d > to || s.cor) return;
       orders++; rev += s.net; if (s.type === 'take') take += s.net; else dine += s.net;
       var hr = +new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', hour12: false }).format(new Date(s.t)) % 24;
       hours[hr] = hours[hr] || { n: 0, v: 0 }; hours[hr].n++; hours[hr].v += s.net;
@@ -301,7 +304,7 @@
     for (var d2 = to; d2 >= from && tr.split('<tr>').length < 63; d2 = addDays(d2, -1)) {
       var xx = idx[d2]; if (!xx || (!xx.net && !xx.expCash && !xx.expOnline)) continue;
       var pf2 = S.r2(xx.net - xx.expCash - xx.expOnline);
-      tr += '<tr><td><a href="../calendar/?date=' + d2 + '">' + dl(d2) + '</a></td><td class="num">' + N(xx.net) + '</td><td class="num">' + N(xx.expCash + xx.expOnline) + '</td><td class="num ' + (pf2 < 0 ? 'neg' : '') + '">' + N(pf2) + '</td></tr>';
+      tr += '<tr><td><a class="btn sm" href="../calendar/?date=' + d2 + '">' + dl(d2) + '</a></td><td class="num">' + N(xx.net) + '</td><td class="num">' + N(xx.expCash + xx.expOnline) + '</td><td class="num ' + (pf2 < 0 ? 'neg' : '') + '">' + N(pf2) + '</td></tr>';
     }
     h += '<div class="box"><h3>Day by day</h3>' + (tr ? '<table class="dt"><tr><th>Day</th><th>Income</th><th>Expenses</th><th>Profit</th></tr>' + tr + '</table>' : '<div class="empty sm">Nothing recorded in this period.</div>') + '</div>';
     $('body').innerHTML = h;

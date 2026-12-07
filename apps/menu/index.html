@@ -5,9 +5,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js" data-manager-only></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
-<script src="../../shared/js/cloud.js" data-uses="menu"></script>
+<script src="../../shared/js/cloud.js" data-uses="menu,avail"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="author" content="Marina Bay's Cafe">
 <meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
@@ -21,19 +22,24 @@
   .pick { padding: 10px 16px; border-bottom: 1px solid var(--line); }
   .pick select { width: 100%; height: 44px; border: 1.5px solid #c9c1b5; border-radius: 6px; padding: 0 10px; font: inherit; background: #fff; color: var(--ink); }
   .movers { display: flex; gap: 4px; }
+  .og-card { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .og-card .mini-row { margin: 0 0 8px; padding: 0; }
+  .og-card .field { width: 100%; }
+  .og-card .check { padding: 8px 0 0; }
   .movers button { width: 44px; height: 44px; }
   .grp-title { padding: 12px 16px 4px; font-size: 13px; font-weight: 650; color: var(--muted); }
   .check-list .check { min-height: 44px; }
 </style>
 <link rel="stylesheet" href="../../shared/css/wide.css">
 <link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
 </head>
 <body class="pg-menu">
 <div class="app">
   <div class="top">
     <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
     <div><b>Marina Bay's Cafe</b><span class="sub">Menu editor</span></div>
-    <nav class="apps" aria-label="Apps"><a href="../pos/">POS</a><a href="../home/">All apps</a></nav>
+    <nav class="apps" aria-label="Apps"><a href="../pos/">POS</a><a href="../home/">Home</a></nav>
   </div>
 
   <main id="main">
@@ -60,7 +66,7 @@
       <div id="optRows"></div>
       <div class="pad"><button class="small-btn" id="addOpt">+ Add size</button></div>
       <label class="check"><input type="checkbox" id="iBest"> Best seller</label>
-      <label class="check"><input type="checkbox" id="iSold"> Sold out (cannot be ordered)</label>
+      <label class="check"><input type="checkbox" id="iSold"> Out of stock (cannot be ordered)</label>
       <label class="check"><input type="checkbox" id="iCheck"> Price needs checking</label>
       <div class="block"><label for="iNote">Notes</label><small>Only shown here, for you and the staff who edit the menu.</small><textarea autocomplete="off" class="field" id="iNote" rows="2" maxlength="200"></textarea></div>
       <div class="actions"><button class="primary" id="saveItem">Save</button><button class="text-btn danger" id="delItem">Delete</button></div>
@@ -68,7 +74,12 @@
 
     <!-- SECTIONS -->
     <section class="view" id="v-cats">
-      <div class="sub-note top">The order here is the order of the buttons in the point of sale.</div>
+      <div class="sect sm">Categories</div>
+      <div class="sub-note">The kind of item, for example Drinks, Food or Pastries. Use your own words. The order and the receipt list the items under these, in this order. Each section belongs to one category.</div>
+      <div id="grpList"></div>
+      <div class="pad"><button class="small-btn" id="addGrp" type="button">+ Add category</button></div>
+      <div class="sect sm">Sections</div>
+      <div class="sub-note">The order here is the order of the buttons in the point of sale.</div>
       <div id="catList"></div>
       <button class="add-btn" id="addCat">Add section</button>
     </section>
@@ -77,9 +88,14 @@
     <section class="view" id="v-cat">
       <div class="editbar"><button class="icon-btn" data-back="cats" aria-label="Back">&#8249;</button><b id="catTitle">Section</b></div>
       <div class="frow"><label for="cName">Name</label><input class="field" id="cName" type="text" maxlength="40" autocomplete="off"></div>
-      <div class="frow"><label for="cGroup">Group</label><input class="field" id="cGroup" type="text" list="groups" maxlength="20" placeholder="Drinks, Food..." autocomplete="off"><datalist id="groups"><option value="Drinks"><option value="Food"></datalist></div>
+      <div class="frow"><label for="cGroup">Category</label><select class="field" id="cGroup"></select></div>
+      <div class="frow" id="cGroupNewRow" style="display:none"><label for="cGroupNew">New category</label><input class="field" id="cGroupNew" type="text" maxlength="30" placeholder="For example Pastries" autocomplete="off"></div>
       <div class="frow"><label for="cNote">Note</label><input class="field" id="cNote" type="text" maxlength="50" placeholder="Optional" autocomplete="off"></div>
-      <div class="frow"><label for="cLid">Lid</label><select class="field" id="cLid"><option value="flat">Flat lid</option><option value="dome">Dome lid (round, frappe)</option><option value="none">No lid (food)</option></select></div>
+      <div class="frow"><label for="cLid">Lid (for stock counts)</label><select class="field" id="cLid"><option value="flat">Flat lid</option><option value="dome">Dome lid (round, frappe)</option><option value="none">No lid (food)</option></select></div>
+      <div class="sect sm">Option groups</div>
+      <div class="sub-note">Choices the cashier picks on every item of this section, for example Type (Hot, Iced) or Lid (Flat, Dome). Sizes and prices are set on each item.</div>
+      <div id="ogRows"></div>
+      <div class="pad"><button class="small-btn" id="addOg" type="button">+ Add option group</button></div>
       <div class="block"><label for="cSizes">Usual sizes</label><small>Separate with commas. New items in this section start with these sizes.</small><input class="field" id="cSizes" type="text" placeholder="16 oz iced, 22 oz iced" autocomplete="off"></div>
       <div class="actions"><button class="primary" id="saveCat">Save</button><button class="text-btn danger" id="delCat">Delete</button></div>
     </section>
@@ -142,7 +158,7 @@
     document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('on', t.getAttribute('data-v') === TABMAP[v]); });
     $('main').scrollTop = 0;
     if (v === 'items') paintItems();
-    if (v === 'cats') paintCats();
+    if (v === 'cats') { paintGrps(); paintCats(); }
     if (v === 'addons') paintAddons();
     if (v === 'data') paintData();
   }
@@ -165,18 +181,29 @@
   function paintItems() {
     paintSel();
     var list = selCat === 'all' ? M.items : selCat === 'check' ? M.items.filter(function (i) { return i.check; }) : D.itemsIn(selCat);
-    var h = '';
-    list.forEach(function (it) {
+    var h = '', sortable = selCat !== 'all' && selCat !== 'check' && list.length > 1;     // inside one section the order can be changed
+    list.forEach(function (it, i) {
       var c = D.cat(it.cat);
-      h += '<button class="prow" data-id="' + esc(it.id) + '"><div class="what"><b>' + esc(it.name) +
-        (it.best ? '<span class="badge best">Best</span>' : '') + (it.soldOut ? '<span class="badge">Sold out</span>' : '') +
+      h += '<' + (sortable ? 'div' : 'button') + ' class="prow" data-id="' + esc(it.id) + '"><div class="what"><b>' + esc(it.name) +
+        (it.best ? '<span class="badge best">Best</span>' : '') + (D.isOut(it) ? '<span class="badge">Out of stock</span>' : '') +
         (it.check ? '<span class="badge warn">Check price</span>' : '') + '</b><span class="s">' +
         esc((it.desc ? it.desc + ' · ' : '') + (selCat === 'all' || selCat === 'check' ? (c ? c.name : 'No section') : '')) + '</span></div><div class="r num">' +
-        D.priceText(it) + '</div></button>';
+        D.priceText(it) + '</div>' +
+        (sortable ? '<div class="movers"><button class="small-btn" data-iup="' + i + '" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>&uarr;</button><button class="small-btn" data-idn="' + i + '" aria-label="Move down"' + (i === list.length - 1 ? ' disabled' : '') + '>&darr;</button></div>' : '') +
+        '</' + (sortable ? 'div' : 'button') + '>';
     });
     $('itemList').innerHTML = h || '<div class="empty">No items here yet.</div>';
   }
-  $('itemList').addEventListener('click', function (e) { var b = e.target.closest('button[data-id]'); if (b) openItem(b.getAttribute('data-id')); });
+  $('itemList').addEventListener('click', function (e) {
+    var up = e.target.closest('button[data-iup]'), dn = e.target.closest('button[data-idn]');
+    if (up || dn) {                                  // swap with the neighbour in the same section; the order here is the order in the point of sale
+      var list = D.itemsIn(selCat), i = +(up || dn).getAttribute(up ? 'data-iup' : 'data-idn'), j = up ? i - 1 : i + 1;
+      if (!list[i] || !list[j]) return;
+      var ai = M.items.indexOf(list[i]), bi = M.items.indexOf(list[j]), t = M.items[ai]; M.items[ai] = M.items[bi]; M.items[bi] = t;
+      persist(); paintItems(); return;
+    }
+    var b = e.target.closest('[data-id]'); if (b) openItem(b.getAttribute('data-id'));
+  });
   $('addItem').onclick = function () { openItem(null); };
 
   var ed = null, isNew = false;
@@ -196,7 +223,7 @@
     $('iName').value = ed.name; $('iDesc').value = ed.desc || '';
     $('iCat').innerHTML = M.categories.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
     $('iCat').value = ed.cat;
-    $('iBest').checked = !!ed.best; $('iSold').checked = !!ed.soldOut; $('iCheck').checked = !!ed.check; $('iNote').value = ed.note || '';
+    $('iBest').checked = !!ed.best; $('iSold').checked = D.isOut(ed); $('iCheck').checked = !!ed.check; $('iNote').value = ed.note || '';
     $('delItem').style.display = isNew ? 'none' : '';
     paintOpts(); show('item');
   }
@@ -233,9 +260,11 @@
     }
     if (!clean.length) { D.toast('Add at least one price'); return; }
     ed.name = name; ed.desc = $('iDesc').value.trim(); ed.cat = $('iCat').value; ed.options = clean;
+    var wasOut = D.isOut(D.item(ed.id) || { id: ed.id });
     ed.best = $('iBest').checked; ed.soldOut = $('iSold').checked; ed.check = $('iCheck').checked; ed.note = $('iNote').value.trim();
     var idx = -1; M.items.forEach(function (x, n) { if (x.id === ed.id) idx = n; });
     if (idx === -1) M.items.push(ed); else M.items[idx] = ed;
+    if (ed.soldOut !== wasOut && !D.setOut(ed.id, ed.soldOut)) D.toast('Could not save the out of stock setting.');     // the same list the POS Out of stock button uses
     persist('Saved'); selCat = ed.cat; show('items');
   };
   $('delItem').onclick = function () {
@@ -265,21 +294,100 @@
     var r = e.target.closest('[data-id]'); if (r) openCat(r.getAttribute('data-id'));
   });
   $('addCat').onclick = function () { openCat(null); };
+  $('cGroup').onchange = function () { var n = this.value === '__new'; $('cGroupNewRow').style.display = n ? '' : 'none'; if (n) $('cGroupNew').focus(); };
+
+  /* ---------- categories (Drinks, Food, Pastries...): add, rename, delete, reorder ---------- */
+  function usedBy(name) { return M.categories.filter(function (c) { return (c.group || '').toLowerCase() === name.toLowerCase(); }); }
+  function paintGrps() {
+    var gs = D.groupNames(), h = '';
+    gs.forEach(function (n, i) {
+      var k = usedBy(n).length;
+      h += '<div class="og-card" data-i="' + i + '"><div class="mini-row"><input autocomplete="off" class="field gname" type="text" maxlength="30" value="' + esc(n) + '" aria-label="Category name">' +
+        '<div class="movers"><button class="small-btn" data-gup="' + i + '" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>&uarr;</button><button class="small-btn" data-gdn="' + i + '" aria-label="Move down"' + (i === gs.length - 1 ? ' disabled' : '') + '>&darr;</button>' +
+        '<button class="x" type="button" data-grm="' + i + '" aria-label="Remove category">&times;</button></div></div><div class="sub-note" style="margin:6px 0 0">' + k + (k === 1 ? ' section' : ' sections') + '</div></div>';
+    });
+    $('grpList').innerHTML = h || '<div class="empty">No categories yet. Add one, or type one when you add a section.</div>';
+  }
+  $('addGrp').onclick = function () {
+    var gs = D.groupNames(), n = 'New category', k = 2; while (gs.some(function (x) { return x.toLowerCase() === n.toLowerCase(); })) n = 'New category ' + k++;
+    M.groups = gs.concat(n); persist(); paintGrps();
+    var ins = $('grpList').querySelectorAll('.gname'), last = ins[ins.length - 1]; if (last) { last.focus(); last.select(); }
+  };
+  $('grpList').addEventListener('change', function (e) {
+    var inp = e.target.closest('.gname'); if (!inp) return;
+    var i = +inp.closest('[data-i]').getAttribute('data-i'), gs = D.groupNames(), old = gs[i], nu = inp.value.trim().slice(0, 30);
+    if (!nu) { inp.value = old; return; }
+    if (gs.some(function (x, j) { return j !== i && x.toLowerCase() === nu.toLowerCase(); })) { D.toast('There is already a category called ' + nu); inp.value = old; return; }
+    M.categories.forEach(function (c) { if ((c.group || '').toLowerCase() === old.toLowerCase()) c.group = nu; });      // every section in it follows
+    gs[i] = nu; M.groups = gs; persist('Renamed'); paintGrps(); paintCats();
+  });
+  $('grpList').addEventListener('click', function (e) {
+    var up = e.target.closest('button[data-gup]'), dn = e.target.closest('button[data-gdn]'), rm = e.target.closest('button[data-grm]'), gs = D.groupNames();
+    if (up || dn) {
+      var i = +(up || dn).getAttribute(up ? 'data-gup' : 'data-gdn'), j = up ? i - 1 : i + 1; if (!gs[j]) return;
+      var t = gs[i]; gs[i] = gs[j]; gs[j] = t; M.groups = gs; persist(); paintGrps(); return;
+    }
+    if (rm) {
+      var n = gs[+rm.getAttribute('data-grm')], used = usedBy(n);
+      if (!confirm('Remove the category "' + n + '"?' + (used.length ? ' Its ' + used.length + (used.length === 1 ? ' section' : ' sections') + ' will have no category and will be listed under Other. The items stay.' : ''))) return;
+      used.forEach(function (c) { c.group = ''; });
+      M.groups = gs.filter(function (x) { return x !== n; }); persist('Removed'); paintGrps(); paintCats();
+    }
+  });
   var cEd = null, cNew = false;
   function openCat(id) {
     if (id) { cEd = D.clone(D.cat(id)); cNew = false; }
-    else { cEd = { id: D.uid('cat'), name: '', group: 'Drinks', note: '', sizes: [] }; cNew = true; }
+    else { cEd = { id: D.uid('cat'), name: '', group: '', note: '', sizes: [], optionGroups: [] }; cNew = true; }
+    if (!Array.isArray(cEd.optionGroups)) cEd.optionGroups = [];
+    var gl = '<option value="">No category (listed under Other)</option>';
+    D.groupNames().forEach(function (n) { gl += '<option value="' + esc(n) + '">' + esc(n) + '</option>'; });
+    $('cGroup').innerHTML = gl + '<option value="__new">+ New category...</option>'; $('cGroupNewRow').style.display = 'none'; $('cGroupNew').value = '';
     $('catTitle').textContent = cNew ? 'Add section' : 'Edit section';
     $('cName').value = cEd.name; $('cGroup').value = cEd.group || ''; $('cNote').value = cEd.note || ''; $('cSizes').value = (cEd.sizes || []).join(', ');
     $('cLid').value = cEd.lid || (/food/i.test(cEd.group || '') ? 'none' : /blend|frappe/i.test((cEd.name || '') + ' ' + (cEd.note || '')) ? 'dome' : 'flat');
     $('delCat').style.display = cNew ? 'none' : '';
-    show('cat');
+    paintOgs(); show('cat');
   }
+  /* option groups: choices asked on every item of the section (Type: Hot or Iced, Lid: Flat or Dome...) */
+  function paintOgs() {
+    $('ogRows').innerHTML = cEd.optionGroups.map(function (g, i) {
+      return '<div class="og-card" data-i="' + i + '"><div class="mini-row"><input autocomplete="off" class="field og-n" type="text" maxlength="30" placeholder="Name, for example Type" value="' + esc(g.name) + '" aria-label="Option group name">' +
+        '<button class="x" type="button" data-ogrm="' + i + '" aria-label="Remove option group">&times;</button></div>' +
+        '<input autocomplete="off" class="field og-c" type="text" maxlength="200" placeholder="Choices, separated by commas: Hot, Iced" value="' + esc((g.choices || []).join(', ')) + '" aria-label="Choices">' +
+        '<label class="check"><input type="checkbox" class="og-r"' + (g.req === false ? '' : ' checked') + '> Required (the first choice is picked to start)</label></div>';
+    }).join('');
+  }
+  function readOgs() {
+    var out = [];
+    $('ogRows').querySelectorAll('.og-card').forEach(function (r) {
+      var old = cEd.optionGroups[+r.getAttribute('data-i')] || {}, seenC = {}, ch = [];
+      r.querySelector('.og-c').value.split(',').forEach(function (x) { x = x.trim(); if (x && !seenC[x.toLowerCase()]) { seenC[x.toLowerCase()] = 1; ch.push(x.slice(0, 30)); } });
+      out.push({ id: old.id || D.uid('og'), name: r.querySelector('.og-n').value.trim(), choices: ch.slice(0, 12), req: r.querySelector('.og-r').checked });
+    });
+    return out;
+  }
+  $('addOg').onclick = function () { cEd.optionGroups = readOgs(); cEd.optionGroups.push({ id: D.uid('og'), name: '', choices: [], req: true }); paintOgs(); var n = $('ogRows').querySelectorAll('.og-n'); if (n.length) n[n.length - 1].focus(); };
+  $('ogRows').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-ogrm]'); if (!b) return;
+    cEd.optionGroups = readOgs(); cEd.optionGroups.splice(+b.getAttribute('data-ogrm'), 1); paintOgs();
+  });
   $('saveCat').onclick = function () {
     var name = $('cName').value.trim();
     if (!name) { D.toast('Enter a name'); $('cName').focus(); return; }
-    cEd.name = name; cEd.group = $('cGroup').value.trim(); cEd.note = $('cNote').value.trim();
+    var gv = $('cGroup').value;
+    if (gv === '__new') {
+      gv = $('cGroupNew').value.trim().slice(0, 30);
+      if (!gv) { D.toast('Type the new category'); $('cGroupNew').focus(); return; }
+      var have = D.groupNames().filter(function (n) { return n.toLowerCase() === gv.toLowerCase(); })[0]; if (have) gv = have;
+    }
+    cEd.name = name; cEd.group = gv; cEd.note = $('cNote').value.trim();
     cEd.lid = $('cLid').value;
+    var ogs = readOgs().filter(function (g) { return g.name || g.choices.length; });
+    for (var gi = 0; gi < ogs.length; gi++) {
+      if (!ogs[gi].name) { D.toast('Give every option group a name'); return; }
+      if (!ogs[gi].choices.length) { D.toast('Add at least one choice to ' + ogs[gi].name); return; }
+    }
+    cEd.optionGroups = ogs;
     cEd.sizes = $('cSizes').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
     var idx = -1; M.categories.forEach(function (x, n) { if (x.id === cEd.id) idx = n; });
     if (idx === -1) M.categories.push(cEd); else M.categories[idx] = cEd;
@@ -384,10 +492,10 @@
   };
   $('csv').onclick = function () {
     function q(s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; }
-    var lines = ['Section,Item,Description,Size,Price,Best seller,Sold out,Notes'];
+    var lines = ['Section,Item,Description,Size,Price,Best seller,Out of stock,Notes'];
     M.items.forEach(function (it) {
       var c = D.cat(it.cat);
-      it.options.forEach(function (o) { lines.push([q(c ? c.name : ''), q(it.name), q(it.desc), q(o.label), o.price, it.best ? 'yes' : '', it.soldOut ? 'yes' : '', q(it.note)].join(',')); });
+      it.options.forEach(function (o) { lines.push([q(c ? c.name : ''), q(it.name), q(it.desc), q(o.label), o.price, it.best ? 'yes' : '', D.isOut(it) ? 'yes' : '', q(it.note)].join(',')); });
     });
     D.download('marina-bays-menu.csv', lines.join('\n'), 'text/csv'); D.toast('CSV saved');
   };

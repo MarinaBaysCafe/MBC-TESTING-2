@@ -5,9 +5,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js"></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
-<script src="../../shared/js/cloud.js" data-uses="menu,sales,shifts,config"></script>
+<script src="../../shared/js/cloud.js" data-uses="menu,sales,shifts,config,avail"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="author" content="Marina Bay's Cafe">
 <meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
@@ -17,6 +18,14 @@
 <link rel="apple-touch-icon" href="../../shared/icons/counter-apple-touch-icon.png">
 <link rel="stylesheet" href="../../shared/css/app.css">
 <style>
+  /* done screen: kitchen status and the bar / kitchen copies */
+  .kst { margin: 12px 16px 0; font-size: 15px; font-weight: 600; color: var(--muted); }
+  .kst.sent { color: #1f7a3a; }
+  .kst.failed, .kst.off, .kst.signedout { color: #b3261e; }
+  .copies { display: flex; gap: 8px; padding: 12px 16px 0; }
+  .copies button { flex: 1; }
+  .cb-body { max-height: 60vh; overflow: auto; margin: 8px 0 4px; }
+  .cb-body .meta { font-size: 13px; color: var(--muted); }
   .cartbar { border-top: 2px solid var(--ink); background: #fff; padding-bottom: env(safe-area-inset-bottom); }
   .cartbar button { display: flex; align-items: center; justify-content: space-between; width: 100%; border: none; background: var(--teal); color: #fff; font: inherit; font-size: 17px; padding: 14px 16px; cursor: pointer; }
   .cartbar button:disabled { background: var(--soft); color: var(--muted); opacity: 1; }
@@ -50,6 +59,20 @@
   .undo button { min-height: 44px; padding: 0 14px; background: transparent; border: 0; color: #9fe3d6; font: inherit; font-weight: 700; cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { .sw-in { transition: none; } }
   s.was { color: var(--muted); font-weight: 400; font-size: .85em; margin-right: 4px; }
+  /* option choices of a section (Type, Lid...) and the Out of stock list */
+  .ogrow { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 12px; }
+  .ogrow .chip { min-height: 44px; }
+  .sect small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .oosrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--line); background: #fff; font: inherit; text-align: left; cursor: pointer; color: var(--ink); }
+  .oosrow .n { font-weight: 600; }
+  .oosrow .tog { flex: none; min-width: 108px; text-align: center; padding: 8px 12px; border-radius: 999px; border: 1.5px solid #c5d0d0; background: var(--soft); color: var(--muted); font-size: 13px; font-weight: 650; }
+  .oosrow.out .n { color: var(--muted); }
+  .oosrow.out .tog { background: #fbeceb; border-color: var(--bad); color: var(--bad); }
+  .oosrow:active { background: var(--soft); }
+  .oosn { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+  .ordbtn.has { border-color: var(--bad); color: var(--bad); }
+  #sheet .sh-foot { flex-wrap: wrap; }
+  .prow.off .r { color: var(--bad); font-weight: 650; }
   .note-in { width: 100%; height: 44px; border: 1.5px solid #c9c1b5; border-radius: 6px; padding: 0 10px; font: inherit; }
   .note-in:focus { outline: none; border-color: var(--teal); }
   .searchbar { display: flex; gap: 8px; }
@@ -62,22 +85,65 @@
   .sect.dv { border-top: 2px dashed #c9c1b5; margin-top: 4px; }
   .otype { padding: 10px 16px; border-bottom: 1px solid var(--line); }
   .otype .seg2 button { flex: 1; }
+
+  /* ---- buttons, not links ---- */
+  body.pg-pos .text-btn { border: 1.5px solid #c5d0d0; border-radius: 10px; background: #fff; color: var(--ink); text-decoration: none; font-weight: 600; padding: 0 14px; min-height: 44px; }
+  body.pg-pos .text-btn:active { background: var(--soft); }
+  body.pg-pos .text-btn.danger, body.pg-pos .secondary.dng { color: var(--bad); border-color: #e3b9b4; }
+  body.pg-pos a.secondary { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+  body.pg-pos .apps { gap: 6px; }
+  body.pg-pos .apps a { justify-content: center; min-height: 40px; padding: 0 12px; border: 1.5px solid rgba(255, 255, 255, .4); border-radius: 10px; background: rgba(255, 255, 255, .1); color: #fff; font-weight: 600; }
+  body.pg-pos .apps a:active { background: rgba(255, 255, 255, .25); }
+  /* ---- one tidy toolbar: search, section, and the Drawer / Held / Orders buttons ---- */
+  .syncchip { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 999px; font-size: 12px; background: var(--soft); border: 1px solid var(--line); color: var(--muted); }
+  .syncchip.bad { background: #fbeceb; border-color: #efc9c5; color: var(--bad); }
+  .pos-tools { flex-wrap: wrap; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .pos-tools #q { flex: 1 1 100%; }
+  .pos-tools .catbar { flex: 1 1 150px; min-width: 0; padding: 0; border: 0; }
+  .tool-actions { display: flex; gap: 8px; margin-left: auto; }
+  /* ---- the order ---- */
+  .ohead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .ohead .seg2 { flex: none; }
+  .ohead .note-in { flex: 1 1 140px; min-width: 0; width: auto; }
+  .line[data-edit] { cursor: pointer; }
+  .line[data-edit]:active { background: var(--soft); }
+  .line .l3 { margin-top: 6px; }
+  .cartfoot { display: flex; flex-direction: column; gap: 10px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
+  .cartacts { display: flex; gap: 8px; }
+  .cartacts button { flex: 1; padding: 0 8px; }
+  .cartfoot .primary { flex: none; width: 100%; height: 58px; font-size: 19px; }
+  .edacts { display: flex; gap: 8px; padding: 14px 16px 16px; }
+  .swrow:not(.open):not(.drag) .sw-del { visibility: hidden; }
+  .edacts button { flex: 1; }
+  .edfix { padding: 6px 16px 0; font-size: 13px; color: var(--muted); }
+  /* ---- change, big enough to read across the counter ---- */
+  .chgbox { position: sticky; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 16px 14px; background: #e9f0f3; border-top: 2px solid var(--teal); border-bottom: 1px solid var(--line); color: var(--teal); }
+  .chgbox .chglabel { font-size: 15px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; }
+  .chgbox .chgnum { font-size: 48px; font-weight: 800; line-height: 1.1; }
+  .chgbox.warn { background: #fbeceb; border-top-color: var(--bad); color: var(--bad); }
+  .bigchg-l { text-align: center; padding: 18px 16px 0; font-size: 15px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--teal); }
+  .bigchg { text-align: center; padding: 0 16px 6px; font-size: 64px; font-weight: 800; line-height: 1.1; color: var(--teal); }
+  @media (max-width: 480px) {
+    body.pg-pos .top b { font-size: 15px; }
+    body.pg-pos .apps a { padding: 0 9px; font-size: 13px; }
+    body.pg-pos .apps a:last-child { display: none; }  /* the logo already goes Home */
+  }
 </style>
 <link rel="stylesheet" href="../../shared/css/wide.css">
 <link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
 </head>
 <body class="pg-pos">
 <div class="app">
   <div class="top">
     <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
-    <div><b>Marina Bay's Cafe</b><span class="sub">Point of sale</span></div>
-    <nav class="apps" aria-label="Apps"><a href="../shift/">Shift</a><a href="../menu/">Menu</a><a href="../home/">All apps</a></nav>
+    <div><b>Marina Bay's Cafe</b><span class="sub">Point of sale</span><span class="syncchip" id="syncChip" hidden></span></div>
+    <nav class="apps" aria-label="Apps"><a href="../shift/">Shift</a><a href="../home/">Home</a></nav>
   </div>
 
   <div class="pos-body">
     <div class="pos-left">
-      <div class="searchbar"><input id="q" type="search" placeholder="Search the menu" autocomplete="off"><button class="ordbtn" id="drwBtn" type="button" style="display:none">Drawer</button><button class="ordbtn" id="heldBtn" type="button" style="display:none">Held</button><button class="ordbtn" id="ordBtn" type="button">Orders</button></div>
-      <div class="catbar" id="chips"></div>
+      <div class="searchbar pos-tools"><input id="q" type="search" placeholder="Search the menu" autocomplete="off"><div class="catbar" id="chips"></div><div class="tool-actions"><button class="ordbtn" id="drwBtn" type="button" style="display:none">Drawer</button><button class="ordbtn" id="oosBtn" type="button">Out of stock</button><button class="ordbtn" id="heldBtn" type="button" style="display:none">Held</button><button class="ordbtn" id="ordBtn" type="button">Orders</button></div></div>
       <main id="main"><div id="items"></div></main>
       <div class="cartbar"><button id="openCart" disabled><span id="cartCount">Order · 0 items</span><b class="num" id="cartTotal">₱0</b></button></div>
     </div>
@@ -95,7 +161,10 @@
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/storage-guard.js"></script>
 <script src="../../shared/js/money.js"></script>
+<script src="../../shared/js/vault.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
+<script src="../../shared/js/kitchen.js"></script>
+<script src="../../shared/js/sheets.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
 <script src="../../shared/js/guard.js"></script>
 <script src="../../shared/js/pos-config.js"></script>
@@ -170,9 +239,10 @@
   function rowHtml(it, showCat) {
     var c = D.cat(it.cat), sub = it.desc || '';
     if (showCat && c) sub = (sub ? sub + ' · ' : '') + c.name;
-    return '<button class="prow' + (it.soldOut ? ' off' : '') + '" data-id="' + esc(it.id) + '"><div class="what"><b>' + esc(it.name) +
+    var out = D.isOut(it);
+    return '<button class="prow' + (out ? ' off' : '') + '" data-id="' + esc(it.id) + '"' + (out ? ' aria-disabled="true"' : '') + '><div class="what"><b>' + esc(it.name) +
       (it.best ? '<span class="badge best">Best</span>' : '') + '</b>' + (sub ? '<span class="s">' + esc(sub) + '</span>' : '') +
-      '</div><div class="r num">' + (it.soldOut ? 'Sold out' : D.priceText(it)) + '</div></button>';
+      '</div><div class="r num">' + (out ? 'Out of stock' : D.priceText(it)) + '</div></button>';
   }
   function paintItems() {
     var m = D.getMenu(), q = $('q').value.trim().toLowerCase(), h = '', list;
@@ -276,8 +346,9 @@
     }
     var it = D.item(r[1]), o = it && it.options && it.options[r[2]];
     if (!it || !o) { D.toast('Item for ' + code + ' is no longer on the menu'); return true; }
-    if (it.soldOut) { D.toast(it.name + ' is sold out'); return true; }
-    addLine({ name: it.name, opt: D.plainOption(it) ? '' : o.label, price: Number(o.price) || 0, addons: [], note: '', qty: 1, cat: it.cat, k: it.id + '|' + r[2] + '||' });
+    if (D.isOut(it)) { D.toast(it.name + ' is out of stock'); return true; }
+    var bo = ogFields(it, defaultOg(it));
+    addLine({ name: it.name, opt: D.plainOption(it) ? '' : o.label, price: Number(o.price) || 0, addons: [], sel: bo.sel, og: bo.og, note: '', qty: 1, cat: it.cat, itemId: it.id, optIdx: +r[2], k: it.id + '|' + r[2] + '||' + (bo.ogk ? '|' + bo.ogk : '') });
     D.toast('Added ' + it.name + (D.plainOption(it) ? '' : ' · ' + o.label));
     return true;
   }
@@ -338,15 +409,57 @@
   }
   $('shade').addEventListener('click', function (e) { if (e.target === $('shade')) closeSheet(); });
 
+  /* ---------- option groups of a section (for example Type or Lid): one choice for each, set up in the Menu editor ----------
+     A required group starts on its first choice, so the order can be added with one tap. An optional group starts on none. */
+  function groupsOf(it) { return it ? D.optionGroupsFor(it.cat) : []; }
+  function defaultOg(it) { var og = {}; groupsOf(it).forEach(function (g) { og[g.id] = g.req === false ? -1 : 0; }); return og; }
+  // the choices an old line already has (sel), as picks again, so the line can be edited
+  function ogFromSel(it, sel) {
+    var og = defaultOg(it);
+    groupsOf(it).forEach(function (g) {
+      var m = (sel || []).filter(function (x) { return x.g === g.name; })[0];
+      if (m) { var i = g.choices.indexOf(m.v); if (i >= 0) og[g.id] = i; }
+    });
+    return og;
+  }
+  // sel: what prints and shows; og: what the editor needs; ogk: the part of the line's key (two different choices are two lines)
+  function ogFields(it, og) {
+    var sl = [], ks = [];
+    groupsOf(it).forEach(function (g) { var i = og && og[g.id] != null ? +og[g.id] : -1; ks.push(i); if (i >= 0 && g.choices[i]) sl.push({ g: g.name, v: g.choices[i] }); });
+    return { sel: sl, og: og, ogk: ks.length ? ks.join(',') : '' };
+  }
+  function ogHtml(it, og, attr) {
+    var h = '';
+    groupsOf(it).forEach(function (g) {
+      h += '<div class="sect">' + esc(g.name) + (g.req === false ? ' <small>(optional)</small>' : '') + '</div><div class="ogrow">';
+      g.choices.forEach(function (c, i) { h += '<button type="button" class="chip' + (og[g.id] === i ? ' on' : '') + '" ' + attr + '="' + esc(g.id) + '" data-oc="' + i + '" aria-pressed="' + (og[g.id] === i) + '">' + esc(c) + '</button>'; });
+      h += '</div>';
+    });
+    return h;
+  }
+  // choosing again on a chosen optional choice takes it off
+  function ogPick(it, og, gid, i) {
+    var g = groupsOf(it).filter(function (x) { return x.id === gid; })[0]; if (!g) return;
+    og[gid] = (g.req === false && og[gid] === i) ? -1 : i;
+  }
+  function ogRepaint(root, attr, og) {
+    root.querySelectorAll('button[' + attr + ']').forEach(function (b) {
+      var on = og[b.getAttribute(attr)] === +b.getAttribute('data-oc');
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function lineKey(it, opt, ids, note, ogk) { return it.id + '|' + opt + '|' + ids + '|' + note + (ogk ? '|' + ogk : ''); }
+
   function openItem(id) {
-    var it = D.item(id); if (!it || it.soldOut) return;
+    var it = D.item(id); if (!it) return;
+    if (D.isOut(it)) { D.toast(it.name + ' is out of stock'); return; }
     if (!it.options || !it.options.length) { D.toast('No price set for this item'); return; }
     var groups = D.addonsFor(it.cat).filter(function (g) { return g.items && g.items.length; });
-    if (it.options.length === 1 && !groups.length) {
-      addLine({ name: it.name, opt: D.plainOption(it) ? '' : it.options[0].label, price: Number(it.options[0].price) || 0, addons: [], note: '', qty: 1, cat: it.cat, k: it.id + '|0||' });
+    if (it.options.length === 1 && !groups.length && !groupsOf(it).length) {
+      addLine({ name: it.name, opt: D.plainOption(it) ? '' : it.options[0].label, price: Number(it.options[0].price) || 0, addons: [], note: '', qty: 1, cat: it.cat, itemId: it.id, optIdx: 0, k: it.id + '|0||' });
       D.toast('Added ' + it.name); return;
     }
-    mode = 'item'; sel = { id: id, opt: 0, addons: {}, note: '', qty: 1 };
+    mode = 'item'; sel = { id: id, opt: 0, addons: {}, og: defaultOg(it), note: '', qty: 1 };
     renderItem(); openSheet();
   }
   function itemTotal() {
@@ -365,6 +478,7 @@
           '</span><span class="p num">' + D.pesoShort(o.price) + '</span></label>';
       });
     }
+    h += ogHtml(it, sel.og, 'data-og');
     D.addonsFor(it.cat).forEach(function (g) {
       if (!g.items || !g.items.length) return;
       h += '<div class="sect">' + esc(g.name) + '</div>';
@@ -385,39 +499,51 @@
     $('selAdd').textContent = 'Add to order · ' + D.pesoShort(itemTotal());
   }
 
+  // the chosen extras of one item as order-line add-ons, plus the picks themselves ("as") so the line can be edited later
+  function buildAddons(it, picks) {
+    var ads = [], ids = [], as = {};
+    D.addonsFor(it.cat).forEach(function (g) {
+      (g.items || []).forEach(function (a) {
+        var key = g.id + '|' + a.id, q = picks[key] || 0;
+        if (q > 0) { var au = Number(a.price) || 0; ads.push({ n: a.name + (q > 1 ? ' x' + q : ''), p: window.MBShift.r2(au * q), q: q, u: au }); ids.push(key + 'x' + q); as[key] = q; }
+      });
+    });
+    ids.sort();
+    return { ads: ads, ids: ids, as: as };
+  }
+
   function cartHtml(panel) {
-    var h = '<div class="sh-head"><div class="t"><b>Current order</b><span>' + cartCount() + (cartCount() === 1 ? ' item' : ' items') +
+    var h = '<div class="sh-head"><div class="t"><b>Current order</b><span>' + cartCount() + (cartCount() === 1 ? ' item' : ' items') + (cart.length ? ' · tap an item to edit' : '') +
       '</span></div>' + (panel ? '' : '<button class="icon-btn" data-close aria-label="Close">&times;</button>') + '</div><div class="sh-body">';
-    h += '<div class="otype"><div class="seg2"><button data-ot="dine" class="' + (orderType === 'dine' ? 'on' : '') + '">Dine in</button>' +
-      '<button data-ot="take" class="' + (orderType === 'take' ? 'on' : '') + '">Take out</button></div></div>';
-    h += '<div class="block" style="margin:6px 0"><input class="note-in" type="text" data-cust maxlength="40" placeholder="Customer name (optional)" aria-label="Customer name" value="' + esc(cust) + '" autocomplete="off"></div>';
-    if (fixing) h += '<div class="help2">Correcting ' + esc(fixing.label) + '. The old order is refunded when you complete this one.' +
+    h += '<div class="ohead"><div class="seg2"><button data-ot="dine" class="' + (orderType === 'dine' ? 'on' : '') + '">Dine in</button>' +
+      '<button data-ot="take" class="' + (orderType === 'take' ? 'on' : '') + '">Take out</button></div>' +
+      '<input class="note-in" type="text" data-cust maxlength="40" placeholder="Customer name" aria-label="Customer name" value="' + esc(cust) + '" autocomplete="off"></div>';
+    if (fixing) h += '<div class="help2">Correcting ' + esc(fixing.label) + '. The old order is marked Corrected when you complete this one. No money is returned.' +
       (fixing.disc ? ' Item discounts are kept. Enter the order discount again (' + D.pesoShort(fixing.disc) + ') if it still applies.' : '') + '</div>';
     if (!cart.length) h += '<div class="empty">The order is empty.' + (held.length ? '<br><button class="text-btn" id="openHeld" style="min-height:44px">Held orders (' + held.length + ')</button>' : '') + '</div>';
     var rowAt = function (i) {
       var l = cart[i], h = '', meta = [];
       if (l.opt) meta.push(l.opt);
+      (l.sel || []).forEach(function (x) { if (x.v) meta.push(x.v); });
       (l.addons || []).forEach(function (a) { meta.push('+ ' + a.n); });
       var dC = lineDiscC(l);
-      h += '<div class="swrow"><button class="sw-del" data-rm="' + i + '" tabindex="-1" aria-hidden="true">Delete</button><div class="line sw-in"><div class="l1"><b>' + esc(l.name) + '</b><span class="num">' + (dC ? '<s class="was">' + D.pesoShort(lineTotal(l)) + '</s>' : '') + D.pesoShort(MM.fromC(MM.toC(lineTotal(l)) - dC)) + '</span></div>' +
+      h += '<div class="swrow"><button class="sw-del" data-rm="' + i + '" tabindex="-1" aria-hidden="true">Delete</button><div class="line sw-in" data-edit="' + i + '"><div class="l1"><b>' + esc(l.name) + '</b><span class="num">' + (dC ? '<s class="was">' + D.pesoShort(lineTotal(l)) + '</s>' : '') + D.pesoShort(MM.fromC(MM.toC(lineTotal(l)) - dC)) + '</span></div>' +
         (meta.length ? '<div class="meta">' + esc(meta.join(', ')) + '</div>' : '') +
         (l.note ? '<div class="meta"><i>' + esc(l.note) + '</i></div>' : '') +
         (dC ? '<div class="meta">' + esc(ldText(l)) + ' &minus;' + D.pesoShort(MM.fromC(dC)) + '</div>' : '') +
         '<div class="l3"><div class="stepper"><button data-l="' + i + '" data-d="-1" aria-label="Fewer">&minus;</button><b class="num">' + esc(l.qty) +
-        '</b><button data-l="' + i + '" data-d="1" aria-label="More">+</button></div><span class="meta num">' + D.pesoShort(lineUnit(l)) + ' each</span></div><div class="l4"><button class="text-btn" data-ld="' + i + '">' + (l.ld ? 'Edit discount' : 'Discount') + '</button><button class="text-btn danger" data-rmb="' + i + '">Remove</button></div></div></div>';
+        '</b><button data-l="' + i + '" data-d="1" aria-label="More">+</button></div><span class="meta num">' + D.pesoShort(lineUnit(l)) + ' each</span></div></div></div>';
       return h;
     };
-    // food first, a dashed line, then drinks (the headings only show when the order has both)
-    var foodIx = [], drinkIx = [];
-    cart.forEach(function (l, i) { (S.isDrink(l) ? drinkIx : foodIx).push(i); });
-    if (foodIx.length && drinkIx.length) h += '<div class="sect">Food</div>' + foodIx.map(rowAt).join('') + '<div class="sect dv">Drinks</div>' + drinkIx.map(rowAt).join('');
+    // grouped by menu section, in the order of the menu, with a dashed line between (the headings only show when the order has more than one section)
+    var grp = S.groupLines(cart);
+    if (grp.length > 1) h += grp.map(function (g, n) { return '<div class="sect' + (n ? ' dv' : '') + '">' + esc(g.name) + '</div>' + g.ix.map(rowAt).join(''); }).join('');
     else h += cart.map(function (l, i) { return rowAt(i); }).join('');
     h += '</div>';
     if (cart.length) {
       h += '<div class="totalrow"><span>Total</span><span class="num">' + D.pesoShort(cartNet()) + '</span></div>';
-      if (!fixing) h += '<div style="padding:0 16px 6px"><button class="text-btn" id="holdBtn" style="min-height:44px">Hold this order</button></div>';
-      h += '<div class="sh-foot"><button class="text-btn danger" id="clearCart">Clear</button><button class="secondary" id="printOrder">Print order</button>' +
-        '<button class="primary" id="chargeBtn">Charge ' + D.pesoShort(cartNet()) + '</button></div>';
+      h += '<div class="cartfoot"><div class="cartacts">' + (!fixing ? '<button class="secondary" id="holdBtn">Hold</button>' : '') + '<button class="secondary" id="printOrder">Print</button>' +
+        '<button class="secondary dng" id="clearCart">Clear</button></div><button class="primary" id="chargeBtn">Charge ' + D.pesoShort(cartNet()) + '</button></div>';
     } else if (!panel) {
       h += '<div class="sh-foot"><button class="primary" data-close>Close</button></div>';
     }
@@ -442,6 +568,8 @@
       if (cart[i].qty <= 0) { removeLine(i); return; }
       saveCart(); paintBar(); return;
     }
+    var ed = e.target.closest('[data-edit]');
+    if (ed && !e.target.closest('button, input')) { openLineEdit(+ed.getAttribute('data-edit')); return; }
     if (e.target.id === 'chargeBtn') { openCharge(); return; }
     if (e.target.id === 'printOrder') { printOrder(e.target); return; }
     if (e.target.id === 'clearCart' && confirm('Clear the whole order?')) { clearOrder(); }
@@ -461,6 +589,8 @@
     if (e.target.closest('[data-close]')) { closeSheet(); return; }
     var ot = e.target.closest('button[data-ot]');
     if (ot && mode === 'cart') { setType(ot.getAttribute('data-ot')); paintBar(); renderCart(); return; }
+    var ogb = e.target.closest('button[data-og]');
+    if (ogb && mode === 'item') { ogPick(D.item(sel.id), sel.og, ogb.getAttribute('data-og'), +ogb.getAttribute('data-oc')); ogRepaint($('sheet'), 'data-og', sel.og); return; }
     var aq = e.target.closest('button[data-aq]');
     if (aq && mode === 'item') {
       var ak = aq.getAttribute('data-aq');
@@ -480,6 +610,8 @@
       if (cart[i].qty <= 0) { removeLine(i); return; }
       saveCart(); paintBar(); renderCart(); return;
     }
+    var ed = e.target.closest('[data-edit]');
+    if (ed && mode === 'cart' && !e.target.closest('button, input')) { openLineEdit(+ed.getAttribute('data-edit')); return; }
     if (e.target.id === 'chargeBtn') { openCharge(); return; }
     if (e.target.id === 'printOrder') { printOrder(e.target); return; }
     if (e.target.id === 'clearCart') {
@@ -487,17 +619,10 @@
       return;
     }
     if (e.target.id === 'selAdd' && mode === 'item') {
-      var it = D.item(sel.id), o = it.options[sel.opt], ads = [], ids = [];
-      D.addonsFor(it.cat).forEach(function (g) {
-        g.items.forEach(function (a) {
-          var key = g.id + '|' + a.id;
-          var aq2 = sel.addons[key] || 0;
-          if (aq2 > 0) { var au = Number(a.price) || 0; ads.push({ n: a.name + (aq2 > 1 ? ' x' + aq2 : ''), p: window.MBShift.r2(au * aq2), q: aq2, u: au }); ids.push(key + 'x' + aq2); }
-        });
-      });
-      ids.sort();
-      addLine({ name: it.name, opt: D.plainOption(it) ? '' : o.label, price: Number(o.price) || 0, addons: ads, note: sel.note.trim(), qty: sel.qty, cat: it.cat,
-                k: it.id + '|' + sel.opt + '|' + ids.join(',') + '|' + sel.note.trim() });
+      var it = D.item(sel.id), o = it.options[sel.opt], ab = buildAddons(it, sel.addons), of = ogFields(it, sel.og);
+      if (D.isOut(it)) { D.toast(it.name + ' is out of stock'); closeSheet(); return; }      // marked out of stock on another phone while this was open
+      addLine({ name: it.name, opt: D.plainOption(it) ? '' : o.label, price: Number(o.price) || 0, addons: ab.ads, as: ab.as, sel: of.sel, og: of.og, note: sel.note.trim(), qty: sel.qty, cat: it.cat, itemId: it.id, optIdx: sel.opt,
+                k: lineKey(it, sel.opt, ab.ids.join(','), sel.note.trim(), of.ogk) });
       D.toast('Added ' + it.name); closeSheet();
     }
   });
@@ -635,6 +760,106 @@
   });
   paintHeld();
 
+
+  /* ---------- tap an item in the order to edit it: size, extras, note, quantity, discount, remove ---------- */
+  var edS = null;
+  function lineItem(l) {
+    var id = l.itemId, oi = l.optIdx;
+    if (!id && l.k && !/^(ex|fix)\|/.test(l.k)) { var p = String(l.k).split('|'); id = p[0]; oi = +p[1]; }
+    var it = id ? D.item(id) : null;
+    if (!it || !it.options || !it.options.length) return null;
+    if (!(oi >= 0) || !it.options[oi]) { oi = -1; it.options.forEach(function (o, j) { if (oi < 0 && o.label === l.opt) oi = j; }); if (oi < 0 && !l.opt) oi = 0; }
+    return oi >= 0 ? { it: it, opt: oi } : null;
+  }
+  function openLineEdit(i) {
+    var l = cart[i]; if (!l) return;
+    var li = lineItem(l), canAdd = !!li && (l.as !== undefined || !(l.addons || []).length);
+    edS = { i: i, it: li ? li.it : null, opt: li ? li.opt : 0, opt0: li ? li.opt : 0, canAdd: canAdd, addons: canAdd && l.as ? JSON.parse(JSON.stringify(l.as)) : {}, note: l.note || '', qty: l.qty,
+            og: li ? (l.og ? JSON.parse(JSON.stringify(l.og)) : ogFromSel(li.it, l.sel)) : {} };
+    mode = 'edit'; renderEdit(); openSheet();
+  }
+  function edUnit() {
+    var l = cart[edS.i], it = edS.it, t = Number(l.price) || 0;
+    if (it && edS.opt !== edS.opt0) t = Number(it.options[edS.opt].price) || 0;
+    if (it && edS.canAdd) D.addonsFor(it.cat).forEach(function (g) { (g.items || []).forEach(function (a) { t += (Number(a.price) || 0) * (edS.addons[g.id + '|' + a.id] || 0); }); });
+    else (l.addons || []).forEach(function (a) { t += Number(a.p) || 0; });
+    return t;
+  }
+  function renderEdit() {
+    var l = cart[edS.i], it = edS.it, h = '';
+    h += '<div class="sh-head"><button class="icon-btn" data-edback aria-label="Back to the order">&#8249;</button><div class="t"><b>' + esc(l.name) + '</b><span>Edit this item</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
+    if (it && !D.plainOption(it) && it.options.length > 1) {
+      h += '<div class="sect">Size</div>';
+      it.options.forEach(function (o, i) {
+        h += '<label class="opt"><input type="radio" name="eopt" value="' + i + '"' + (i === edS.opt ? ' checked' : '') + '><span class="n">' + esc(o.label) + '</span><span class="p num">' + D.pesoShort(o.price) + '</span></label>';
+      });
+    }
+    if (it) h += ogHtml(it, edS.og, 'data-eog');
+    if (it && edS.canAdd) {
+      D.addonsFor(it.cat).forEach(function (g) {
+        if (!g.items || !g.items.length) return;
+        h += '<div class="sect">' + esc(g.name) + '</div>';
+        g.items.forEach(function (a) {
+          var key = g.id + '|' + a.id;
+          h += '<div class="opt"><span class="n">' + esc(a.name) + (a.desc ? '<small>' + esc(a.desc) + '</small>' : '') + '</span><span class="p num">+' + D.pesoShort(a.price) + '</span>' +
+            '<div class="stepper"><button data-eaq="' + esc(key) + '" data-d="-1" aria-label="Fewer ' + esc(a.name) + '">&minus;</button><b class="num" data-eaqv="' + esc(key) + '">' + (edS.addons[key] || 0) +
+            '</b><button data-eaq="' + esc(key) + '" data-d="1" aria-label="More ' + esc(a.name) + '">+</button></div></div>';
+        });
+      });
+    } else if ((l.addons || []).length) {
+      h += '<div class="edfix">With ' + esc(l.addons.map(function (a) { return a.n; }).join(', ')) + '. To change the extras, remove the item and add it again.</div>';
+    }
+    h += '<div class="block" style="margin-top:10px"><label for="edNote">Note</label><input class="note-in" id="edNote" type="text" maxlength="60" placeholder="For example, less sugar" value="' + esc(edS.note) + '" autocomplete="off"></div>';
+    h += '<div class="edacts"><button class="secondary" data-edld>' + (l.ld ? 'Edit discount' : 'Discount') + '</button><button class="secondary dng" data-edrm>Remove item</button></div>';
+    h += '</div><div class="sh-foot"><div class="stepper"><button data-edq="-1" aria-label="Fewer">&minus;</button><b id="edQty" class="num">' + edS.qty + '</b><button data-edq="1" aria-label="More">+</button></div>' +
+      '<button class="primary" id="edSave">Save · ' + D.pesoShort(edUnit() * edS.qty) + '</button></div>';
+    $('sheet').innerHTML = h;
+  }
+  function refreshEdit() { $('edQty').textContent = edS.qty; $('edSave').textContent = 'Save · ' + D.pesoShort(edUnit() * edS.qty); }
+  // writes the edits into the order line; returns where the line is now (it merges with an identical line)
+  function applyEdit() {
+    var l = cart[edS.i]; if (!l) return -1;
+    var it = edS.it, at = edS.i;
+    l.qty = edS.qty; l.note = edS.note.trim();
+    if (it) {
+      var o = it.options[edS.opt];
+      if (edS.opt !== edS.opt0) { l.price = Number(o.price) || 0; l.opt = D.plainOption(it) ? '' : o.label; }
+      l.itemId = it.id; l.optIdx = edS.opt;
+      var of = ogFields(it, edS.og); l.sel = of.sel; l.og = of.og;
+      if (edS.canAdd) { var ab = buildAddons(it, edS.addons); l.addons = ab.ads; l.as = ab.as; l.k = lineKey(it, edS.opt, ab.ids.join(','), l.note, of.ogk); }
+    }
+    if (!l.ld) {
+      var j = -1; cart.forEach(function (x, ix) { if (ix !== at && x.k === l.k && !x.ld) j = ix; });
+      if (j >= 0) { cart[j].qty += l.qty; cart.splice(at, 1); at = j > at ? j - 1 : j; }
+    }
+    saveCart(); paintBar();
+    return at;
+  }
+  $('sheet').addEventListener('click', function (e) {
+    if (mode !== 'edit') return;
+    var t = e.target, b;
+    if (t.closest('[data-edback]')) { backToCart(); return; }
+    b = t.closest('button[data-edq]');
+    if (b) { edS.qty = Math.max(1, Math.min(99, edS.qty + (+b.getAttribute('data-edq')))); refreshEdit(); return; }
+    b = t.closest('button[data-eog]');
+    if (b) { ogPick(edS.it, edS.og, b.getAttribute('data-eog'), +b.getAttribute('data-oc')); ogRepaint($('sheet'), 'data-eog', edS.og); return; }
+    b = t.closest('button[data-eaq]');
+    if (b) {
+      var k = b.getAttribute('data-eaq'); edS.addons[k] = Math.max(0, Math.min(9, (edS.addons[k] || 0) + (+b.getAttribute('data-d'))));
+      var v = $('sheet').querySelector('[data-eaqv="' + k + '"]'); if (v) v.textContent = edS.addons[k];
+      refreshEdit(); return;
+    }
+    if (t.closest('button[data-edld]')) { var at = applyEdit(); if (at >= 0) openLineDisc(at); return; }
+    if (t.closest('button[data-edrm]')) { var i = edS.i; removeLine(i); backToCart(); return; }
+    if (t.id === 'edSave') { applyEdit(); backToCart(); }
+  });
+  $('sheet').addEventListener('change', function (e) {
+    if (mode !== 'edit' || e.target.name !== 'eopt') return;
+    edS.opt = +e.target.value; refreshEdit();
+  });
+  $('sheet').addEventListener('input', function (e) { if (mode === 'edit' && e.target.id === 'edNote') edS.note = e.target.value; });
+  $('sheet').addEventListener('keydown', function (e) { if (mode === 'edit' && e.key === 'Enter' && e.target.id === 'edNote') { e.preventDefault(); $('edSave').click(); } });
+
   /* ---------- discount on one item in the order ---------- */
   var ldS = null;
   function backToCart() { saveCart(); paintBar(); if (WIDE.matches) closeSheet(); else { mode = 'cart'; renderCart(); } }
@@ -698,6 +923,7 @@
 
   /* ---------- order history ---------- */
   var hDate = '', hId = null;
+  var LIM = !!(window.MBRole && MBRole.limited());   // cashier phone: today's orders only, no day total
   function todayStr() { return S.phDate(Date.now()); }
   function dayShift(d, n) { var x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
   function dayList(d) { return S.sales().filter(function (s) { return S.phDate(s.t) === d; }).slice().reverse(); }
@@ -711,23 +937,23 @@
   function renderHist() {
     mode = 'hist'; hId = null;
     var list = dayList(hDate), isToday = hDate === todayStr(), net = 0;
-    list.forEach(function (s) { if (!s.ref) net += s.net; });
+    list.forEach(function (s) { if (!s.cor) net += s.net; });
     var label = isToday ? 'Today' : new Date(hDate + 'T00:00:00Z').toLocaleDateString('en-PH', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
-    var h = '<div class="sh-head"><div class="t"><b>Orders</b><span>' + esc(label) + ' · ' + list.length + (list.length === 1 ? ' order' : ' orders') + ' · ' + D.pesoShort(net) + '</span></div>' +
-      '<button class="icon-btn" data-hd="-1" aria-label="Earlier day">&#8249;</button><button class="icon-btn" data-hd="1" aria-label="Later day"' + (isToday ? ' disabled' : '') + '>&#8250;</button>' +
+    var h = '<div class="sh-head"><div class="t"><b>Orders</b><span>' + esc(label) + ' · ' + list.length + (list.length === 1 ? ' order' : ' orders') + (LIM ? '' : ' · ' + D.pesoShort(net)) + '</span></div>' +
+      (LIM ? '' : '<button class="icon-btn" data-hd="-1" aria-label="Earlier day">&#8249;</button><button class="icon-btn" data-hd="1" aria-label="Later day"' + (isToday ? ' disabled' : '') + '>&#8250;</button>') +
       '<button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
     h += list.map(function (s) {
       var row = '<button class="prow" data-oid="' + esc(s.id) + '"><div class="what"><b>' + esc(saleLabel(s)) + ' · ' + esc(S.fmtTime(s.t)) +
-        (s.ref ? '<span class="badge warn">Refunded</span>' : '') + '</b><span class="s">' + esc(S.typeText(s.type)) + ' · ' + esc(linesText(s)) + '</span></div><div class="r num">' + D.pesoShort(s.net) + '</div></button>';
-      // orders of the open shift can be swiped to delete (PIN needed); older ones can only be refunded
+        (s.cor ? '<span class="badge warn">Corrected</span>' : '') + '</b><span class="s">' + esc(S.typeText(s.type)) + ' · ' + esc(linesText(s)) + '</span></div><div class="r num">' + D.pesoShort(s.net) + '</div></button>';
+      // orders of the open shift can be swiped to delete (PIN needed); older ones can only be looked at and reprinted
       return S.current() && s.shift === S.current().no ? '<div class="swrow"><button class="sw-del" data-odel="' + esc(s.id) + '" tabindex="-1" aria-hidden="true">Delete</button><div class="sw-in">' + row + '</div></div>' : row;
     }).join('') || '<div class="empty">No orders on this day.</div>';
-    h += '</div><div class="sh-foot"><a class="text-btn tap" href="../receipts/">All receipts</a><button class="primary" data-close>Close</button></div>';
+    h += '</div><div class="sh-foot"><a class="secondary tap" href="../receipts/">All receipts</a><button class="primary" data-close>Close</button></div>';
     $('sheet').innerHTML = h;
   }
   // delete an order of the open shift for good: confirm, PIN, and a line in the activity log
   async function deleteOrder(s) {
-    if (!(await S.ask('It is removed from sales and from this shift, as if it never happened. If money was given back, use Refund instead.', 'Delete order', 'Delete ' + saleLabel(s) + ' (' + money(s.net) + ') for good?'))) return;
+    if (!(await S.ask('It is removed from sales and from this shift, as if it never happened. To keep it on file as Corrected, use Mark corrected instead.', 'Delete order', 'Delete ' + saleLabel(s) + ' (' + money(s.net) + ') for good?'))) return;
     var g2 = await MBGuard.ask({ title: 'Delete ' + saleLabel(s), detail: money(s.net) + ' will be removed completely.' });
     if (!g2.ok) return;
     var lbl = saleLabel(s) + ' · ' + money(s.net) + ' · ' + linesText(s);
@@ -742,23 +968,26 @@
     var s = saleById(id); if (!s) { renderHist(); return; }
     mode = 'ord'; hId = id;
     var h = '<div class="sh-head"><button class="icon-btn" data-hback aria-label="Back">&#8249;</button><div class="t"><b>' + esc(saleLabel(s)) + '</b><span>' + esc(S.fmtDT(s.t)) + ' · ' + esc(S.typeText(s.type)) +
-      (s.ref ? ' · Refunded' : '') + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
+      (s.cor ? ' · Corrected' : '') + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
     var lineAt = function (l) {
       var unit = l.price; (l.addons || []).forEach(function (a) { unit += a.p; });
-      var meta = []; if (l.opt) meta.push(l.opt); (l.addons || []).forEach(function (a) { meta.push('+ ' + a.n); });
+      var meta = []; if (l.opt) meta.push(l.opt); (l.sel || []).forEach(function (x) { if (x.v) meta.push(x.v); }); (l.addons || []).forEach(function (a) { meta.push('+ ' + a.n); });
       h += '<div class="line"><div class="l1"><b>' + esc(l.qty) + ' x ' + esc(l.name) + '</b><span class="num">' + D.pesoShort(unit * l.qty) + '</span></div>' +
         (meta.length ? '<div class="meta">' + esc(meta.join(', ')) + '</div>' : '') + (l.note ? '<div class="meta"><i>' + esc(l.note) + '</i></div>' : '') +
         (l.disc ? '<div class="meta">' + esc(l.dn || 'Discount') + ' &minus;' + D.pesoShort(l.disc) + '</div>' : '') + '</div>';
     };
-    var sp = S.splitLines(s.lines);
-    if (sp.food.length && sp.drinks.length) h += '<div class="sect">Food</div>' + sp.food.map(lineAt).join('') + '<div class="sect dv">Drinks</div>' + sp.drinks.map(lineAt).join('');
-    else h += s.lines.map(lineAt).join('');
+    var og2 = S.groupLines(s.lines);
+    if (og2.length > 1) og2.forEach(function (g, n) { h += '<div class="sect' + (n ? ' dv' : '') + '">' + esc(g.name) + '</div>'; g.lines.forEach(lineAt); });
+    else s.lines.forEach(lineAt);
     if (s.disc) h += '<div class="line"><div class="l1"><span>Discount</span><span class="num">-' + D.pesoShort(s.disc) + '</span></div></div>';
     h += '<div class="totalrow"><span>Total</span><span class="num">' + money(s.net) + '</span></div>' +
       '<div class="help2">' + payText(s) + (s.emp ? ' · ' + esc(s.emp) : '') + (s.fix ? ' · Correction of an earlier order' : '') + '</div>' +
+      (s.cor ? '<div class="help2">Marked Corrected' + (s.corT ? ' on ' + esc(S.fmtDT(s.corT)) : '') + '. It is not counted in sales. No money was returned.</div>' : '') +
       (s.bp || s.tb || s.own || s.cust ? '<div class="help2">' + [s.bp ? 'Beeper ' + esc(s.bp) : '', s.tb ? 'Table ' + esc(s.tb) : '', s.cust ? 'Customer: ' + esc(s.cust) : '', s.own ? "Owner's order" : ''].filter(Boolean).join(' · ') + '</div>' : '') + '</div>';
-    h += '<div class="sh-foot">' + (s.ref ? '' : '<button class="text-btn danger" id="ordRefund">Refund</button><button class="secondary" id="ordFix">Correct</button>') +
-      (S.current() && s.shift === S.current().no ? '<button class="text-btn danger" id="ordDel">Delete</button>' : '') +
+    var inOpen = !!(S.current() && s.shift === S.current().no);
+    if (!s.cor && !inOpen) h = h.replace(/<\/div>$/, '') + '<div class="help2">This order is from a closed shift, so it cannot be corrected here.</div></div>';
+    h += '<div class="sh-foot">' + (!s.cor && inOpen ? '<button class="text-btn danger" id="ordCor">Mark corrected</button><button class="secondary" id="ordFix">Correct order</button>' : '') +
+      (inOpen ? '<button class="text-btn danger" id="ordDel">Delete</button>' : '') +
       '<button class="primary" id="ordPrint">Print receipt</button></div>';
     $('sheet').innerHTML = h;
   }
@@ -768,7 +997,7 @@
     cart = s.lines.map(function (l, i) {
       var it = items.filter(function (x) { return x.name === l.name; })[0];
       return { name: l.name, opt: l.opt || '', price: l.price, addons: (l.addons || []).map(function (a) { return a.q ? { n: a.n, p: a.p, q: a.q, u: a.u } : { n: a.n, p: a.p }; }), note: l.note || '', qty: l.qty,
-               cat: l.cat || (it ? it.cat : undefined), itemId: l.itemId || (it ? it.id : undefined), optIdx: l.optIdx, k: 'fix|' + i + '|' + Date.now(),
+               cat: l.cat || (it ? it.cat : undefined), itemId: l.itemId || (it ? it.id : undefined), optIdx: l.optIdx, sel: l.sel ? l.sel.map(function (x) { return { g: x.g, v: x.v }; }) : undefined, k: 'fix|' + i + '|' + Date.now(),
                ld: l.disc && l.dk ? { kind: l.dk, value: l.dv, id: l.di || '', name: l.dn || '', reason: l.dr || '' } : undefined };
     });
     var lineSum = 0; s.lines.forEach(function (l) { lineSum += l.disc || 0; });
@@ -785,21 +1014,23 @@
     b = t.closest('button[data-oid]'); if (b) { renderOrd(b.getAttribute('data-oid')); return; }
     if (t.closest('[data-hback]')) { renderHist(); return; }
     var s = hId ? saleById(hId) : null; if (!s) return;
-    if (t.id === 'ordRefund') {
-      var rp = await S.refundPrompt({ title: 'Refund ' + saleLabel(s), detail: money(s.net) + ' will be counted as money returned. This cannot be undone.' });
+    if (t.id === 'ordCor') {
+      var rp = await S.correctPrompt({ title: 'Mark ' + saleLabel(s) + ' corrected', detail: money(s.net) + ' will be left out of the sales totals and the drawer. No money is returned. If the order was wrong, record the right one again.' });
       if (rp.ok) {
-        var g1 = await MBGuard.ask({ title: 'Refund ' + saleLabel(s), detail: money(s.net) + ' will be counted as money returned.' });
+        var g1 = await MBGuard.ask({ title: 'Mark ' + saleLabel(s) + ' corrected', detail: money(s.net) + ' will be left out of the sales totals.' });
         if (!g1.ok) return;
-        if (!S.refund(s.id, rp.stock)) { D.toast('Could not refund this order. Storage may be full.'); return; }
-        MBGuard.log('Refund', saleLabel(s) + ' · ' + money(s.net), [rp.reason, g1.reason].filter(Boolean).join(' · '));
-        paintOrdBtn(); renderOrd(s.id); D.toast('Order refunded');
+        if (!S.markCorrected(s.id, rp.stock)) { D.toast('Could not mark this order corrected. Storage may be full.'); return; }
+        MBGuard.log('Corrected', saleLabel(s) + ' · ' + money(s.net), [rp.reason, g1.reason].filter(Boolean).join(' · '));
+        paintOrdBtn(); renderOrd(s.id); D.toast('Order marked corrected');
       }
     } else if (t.id === 'ordDel') {
       deleteOrder(s);
     } else if (t.id === 'ordFix') {
-      var g3 = await MBGuard.ask({ title: 'Correct ' + saleLabel(s), detail: 'The old order is refunded and a new one is opened.' });
+      var rf = await S.correctPrompt({ title: 'Correct ' + saleLabel(s), detail: 'The order opens again so you can change it or pick the right payment method. The old order is marked Corrected when you complete the new one. No money is returned.', ok: 'Open order', noStock: true });
+      if (!rf.ok) return;
+      var g3 = await MBGuard.ask({ title: 'Correct ' + saleLabel(s), detail: 'The old order is marked Corrected when you complete the new one.' });
       if (!g3.ok) return;
-      MBGuard.log('Correct order', saleLabel(s) + ' · ' + money(s.net), g3.reason);
+      MBGuard.log('Correct order', saleLabel(s) + ' · ' + money(s.net), [rf.reason, g3.reason].filter(Boolean).join(' · '));
       correctOrder(s);
     }
     else if (t.id === 'ordPrint') {
@@ -809,6 +1040,47 @@
     }
   });
 
+  /* ---------- Out of stock: the cashier switches an item on or off, and it takes effect at once ----------
+     Saved on this phone (marinabays_avail_v1) and shared with the other phones through the cloud (sync_avail). It does not touch the menu,
+     so a cashier can use it even though only managers can edit the menu. */
+  function paintOosBtn() {
+    var n = D.outCount(), b = $('oosBtn');
+    b.innerHTML = 'Out of stock' + (n ? ' <span class="oosn">' + n + '</span>' : ''); b.classList.toggle('has', n > 0);
+  }
+  function oosRow(it) {
+    var out = D.isOut(it);
+    return '<button type="button" class="oosrow' + (out ? ' out' : '') + '" role="switch" aria-checked="' + (out ? 'true' : 'false') + '" data-oos="' + esc(it.id) + '"><span class="n">' + esc(it.name) + '</span><span class="tog">' + (out ? 'Out of stock' : 'Available') + '</span></button>';
+  }
+  function oosList() {
+    var m = D.getMenu(), q = ($('oosQ') ? $('oosQ').value : '').trim().toLowerCase(), h = '', known = {};
+    function match(it) { return !q || (it.name + ' ' + (it.desc || '')).toLowerCase().indexOf(q) !== -1; }
+    m.categories.forEach(function (c) {
+      known[c.id] = 1;
+      var its = D.itemsIn(c.id).filter(match); if (its.length) h += '<div class="sect">' + esc(c.name) + '</div>' + its.map(oosRow).join('');
+    });
+    var other = m.items.filter(function (it) { return !known[it.cat] && match(it); });
+    if (other.length) h += '<div class="sect">Other</div>' + other.map(oosRow).join('');
+    return h || '<div class="empty">' + (q ? 'Nothing matches "' + esc(q) + '".' : 'The menu is empty.') + '</div>';
+  }
+  function oosSub() { var n = D.outCount(); return n ? n + ' out of stock · tap an item to switch it' : 'Tap an item to mark it out of stock'; }
+  function renderOos() {
+    mode = 'oos'; D.reloadAvail();
+    $('sheet').innerHTML = '<div class="sh-head"><div class="t"><b>Out of stock</b><span id="oosSub">' + oosSub() + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div>' +
+      '<div class="sh-body"><div class="block" style="margin:8px 0"><input class="note-in" id="oosQ" type="search" placeholder="Find an item" autocomplete="off" aria-label="Find an item"></div><div id="oosList">' + oosList() + '</div></div>' +
+      '<div class="sh-foot"><button class="primary" data-close>Done</button></div>';
+  }
+  $('oosBtn').onclick = function () { renderOos(); openSheet(); };
+  $('sheet').addEventListener('click', function (e) {
+    if (mode !== 'oos') return;
+    var b = e.target.closest('button[data-oos]'); if (!b) return;
+    var it = D.item(b.getAttribute('data-oos')); if (!it) return;
+    var next = !D.isOut(it);
+    if (!D.setOut(it.id, next)) { D.toast('Could not save. Storage may be full.'); return; }
+    b.outerHTML = oosRow(it);
+    $('oosSub').textContent = oosSub(); paintOosBtn(); paintItems();
+  });
+  $('sheet').addEventListener('input', function (e) { if (mode === 'oos' && e.target.id === 'oosQ') $('oosList').innerHTML = oosList(); });
+
   /* manual cash drawer button (shown only when a printer has a drawer set up) */
   function paintDrw() { try { $('drwBtn').style.display = MBPrinter.hasDrawer() ? '' : 'none'; } catch (e) {} }
   $('drwBtn').onclick = async function () {
@@ -817,23 +1089,43 @@
     D.toast(m || 'Drawer opened');
   };
   paintDrw();
-  paintChips(); paintItems(); paintBar(); paintOrdBtn();
+  paintChips(); paintItems(); paintBar(); paintOrdBtn(); paintOosBtn();
   // opened from the Receipts page to correct an order
   (function () {
     var m = /[?&]fix=([^&]+)/.exec(location.search); if (!m) return;
     try { history.replaceState(null, '', './'); } catch (e) {}
     var s = saleById(decodeURIComponent(m[1]));
-    if (!s || s.ref) { D.toast('That order cannot be corrected'); return; }
+    if (!s || s.cor) { D.toast('That order cannot be corrected'); return; }
     if (!S.current()) { D.toast('Start a shift first, then correct the order from Receipts'); return; }
+    if (s.shift !== S.current().no) { D.toast('That order is from a closed shift, so it cannot be corrected'); return; }
     (async function () {
-      var g = await MBGuard.ask({ title: 'Correct ' + saleLabel(s), detail: 'The old order is refunded and a new one is opened.' });
+      var rf = await S.correctPrompt({ title: 'Correct ' + saleLabel(s), detail: 'The order opens again so you can change it or pick the right payment method. The old order is marked Corrected when you complete the new one. No money is returned.', ok: 'Open order', noStock: true });
+      if (!rf.ok) return;
+      var g = await MBGuard.ask({ title: 'Correct ' + saleLabel(s), detail: 'The old order is marked Corrected when you complete the new one.' });
       if (!g.ok) return;
-      MBGuard.log('Correct order', saleLabel(s) + ' · ' + money(s.net), g.reason);
+      MBGuard.log('Correct order', saleLabel(s) + ' · ' + money(s.net), [rf.reason, g.reason].filter(Boolean).join(' · '));
       correctOrder(s);
     })();
   })();
+  /* Orders waiting to upload. Shown only when this device is signed in to the cloud and there is something to say: orders still waiting,
+     or no connection / a sync problem. Checking costs a little (it compares every order), so it runs at most every 20 seconds. */
+  var syncAt = 0;
+  function paintSync(force) {
+    var chip = $('syncChip'), C = window.MBCloud;
+    if (!force && Date.now() - syncAt < 20000) return; syncAt = Date.now();
+    var s = null, n = 0;
+    try { s = C && C.configured ? C.status() : null; if (s && s.user) { var p = C.pending(['sales', 'shifts']); n = (p.sales || 0) + (p.shifts || 0); } } catch (e) { s = null; }
+    if (!s || !s.user) { chip.hidden = true; return; }
+    var bad = s.state === 'offline' || s.state === 'error', word = s.state === 'offline' ? 'Offline' : 'Sync problem';
+    if (bad) { chip.textContent = word + (n ? ' · ' + n + ' waiting' : ''); chip.className = 'syncchip bad'; chip.hidden = false; }
+    else if (n) { chip.textContent = n + (n === 1 ? ' order waiting to sync' : ' orders waiting to sync'); chip.className = 'syncchip'; chip.hidden = false; }
+    else chip.hidden = true;
+  }
+  try { if (window.MBCloud) window.MBCloud.onStatus(function () { paintSync(true); }); } catch (e) {}
+  ['online', 'offline', 'focus'].forEach(function (ev) { window.addEventListener(ev, function () { paintSync(ev !== 'focus'); }); });
+  setInterval(paintSync, 20000); setTimeout(function () { paintSync(true); }, 2500);
   try { MBPrinter.warm(); } catch (e) {}
-  window.addEventListener('pageshow', function () { paintChips(); paintItems(); paintOrdBtn(); });
+  window.addEventListener('pageshow', function () { D.reloadAvail(); paintChips(); paintItems(); paintOrdBtn(); paintOosBtn(); });
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('../../sw.js').catch(function () {});

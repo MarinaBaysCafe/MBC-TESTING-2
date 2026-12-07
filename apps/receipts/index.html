@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js"></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
 <script src="../../shared/js/cloud.js" data-uses="sales,shifts"></script>
@@ -33,14 +34,19 @@
 </style>
 <link rel="stylesheet" href="../../shared/css/wide.css">
 <link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
 </head>
 <body class="pg-narrow">
 <div class="app">
-  <div class="top"><a href="../home/" class="icon-btn" aria-label="Back">&#8249;</a><div><b>Receipts</b><span class="sub" id="subTitle"></span></div></div>
+  <div class="top">
+    <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
+    <div><b>Marina Bay's Cafe</b><span class="sub">Receipts &middot; <span id="subTitle"></span></span></div>
+    <nav class="apps" aria-label="Apps"><a href="../home/">Home</a></nav>
+  </div>
   <div class="filters">
     <input type="search" id="q" placeholder="Receipt no., item, amount, employee, payment" autocomplete="off" aria-label="Search receipts">
     <div class="fgrid">
-      <div><label for="fStatus">Status</label><select id="fStatus"><option value="all">All</option><option value="paid">Paid</option><option value="ref">Refunded</option></select></div>
+      <div><label for="fStatus">Status</label><select id="fStatus"><option value="all">All</option><option value="paid">Paid</option><option value="cor">Corrected</option></select></div>
       <div><label for="fType">Dining</label><select id="fType"><option value="all">All</option><option value="dine">Dine in</option><option value="take">Take out</option></select></div>
       <div><label for="fDisc">Discount</label><select id="fDisc"></select></div>
       <div><label for="fShift">Shift</label><select id="fShift"></select></div>
@@ -61,7 +67,9 @@
 <script src="../../shared/js/menu-default.js"></script>
 <script src="../../shared/js/inventory-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
+<script src="../../shared/js/vault.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
+<script src="../../shared/js/sheets.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
 <script src="../../shared/js/guard.js"></script>
 <script>
@@ -84,7 +92,7 @@
   function itemsText(s) { return (s.lines || []).map(function (l) { return (l.qty > 1 ? l.qty + ' x ' : '') + l.name; }).join(', '); }
   function hay(s) {
     return hayC[s.id] || (hayC[s.id] = [label(s), String(s.n), (s.lines || []).map(function (l) { return l.name + ' ' + (l.opt || '') + ' ' + (l.note || ''); }).join(' '), String(s.net), Number(s.net).toFixed(2),
-      s.emp || '', S.typeText(s.type), payNames(s), (s.discs || []).map(function (r) { return r.name; }).join(' '), s.disc ? 'discount' : '', s.ref ? 'refunded' : ''].join(' ').toLowerCase());
+      s.emp || '', S.typeText(s.type), payNames(s), (s.discs || []).map(function (r) { return r.name; }).join(' '), s.disc ? 'discount' : '', s.cor ? 'corrected' : ''].join(' ').toLowerCase());
   }
   function bounds() {
     if (st.range === 'today') return [today, today];
@@ -98,7 +106,7 @@
     for (i = 0; i < all.length; i++) {
       var s = all[i], d = dayOf(s);
       if (d < b[0] || d > b[1]) continue;
-      if (st.status === 'paid' && s.ref) continue; if (st.status === 'ref' && !s.ref) continue;
+      if (st.status === 'paid' && s.cor) continue; if (st.status === 'cor' && !s.cor) continue;
       if (st.type !== 'all' && s.type !== st.type) continue;
       if (st.shift !== 'all' && String(s.shift) !== st.shift) continue;
       if (st.disc === 'none' && s.disc > 0) continue; if (st.disc === 'any' && !(s.disc > 0)) continue;
@@ -111,13 +119,13 @@
   function rowHtml(s) {
     var multi = st.range !== 'today';
     return '<button class="prow" data-id="' + esc(s.id) + '"><div class="what"><b>' + esc(label(s)) + ' · ' + esc(multi ? S.fmtDT(s.t) : S.fmtTime(s.t)) +
-      (s.ref ? '<span class="badge warn">Refunded</span>' : '') + (s.disc > 0 ? '<span class="badge best">Discount</span>' : '') + '</b><span class="s">' + esc(S.typeText(s.type)) + ' · ' + esc(itemsText(s)) +
+      (s.cor ? '<span class="badge warn">Corrected</span>' : '') + (s.disc > 0 ? '<span class="badge best">Discount</span>' : '') + '</b><span class="s">' + esc(S.typeText(s.type)) + ' · ' + esc(itemsText(s)) +
       '</span></div><div class="r num">' + N(s.net) + '</div><i>&#8250;</i></button>';
   }
   function paint() {
     var list = filtered(), net = 0, paid = 0, refd = 0;
-    list.forEach(function (s) { if (s.ref) refd++; else { net += s.net; paid++; } });
-    $('sum').innerHTML = '<b>' + list.length + '</b> receipt' + (list.length === 1 ? '' : 's') + ' · <b class="num">' + N(S.r2(net)) + '</b>' + (refd ? ' · ' + refd + ' refunded (not counted)' : '');
+    list.forEach(function (s) { if (s.cor) refd++; else { net += s.net; paid++; } });
+    $('sum').innerHTML = '<b>' + list.length + '</b> receipt' + (list.length === 1 ? '' : 's') + ' · <b class="num">' + N(S.r2(net)) + '</b>' + (refd ? ' · ' + refd + ' corrected (not counted)' : '');
     var h = list.slice(0, st.limit).map(rowHtml).join('') || '<div class="empty">No receipts match.</div>';
     if (list.length > st.limit) h += '<button class="prow" id="more"><div class="what"><b>Show more</b><span class="s">' + (list.length - st.limit) + ' more</span></div><i>&#8250;</i></button>';
     $('list').innerHTML = h; $('subTitle').textContent = S.sales().length + ' saved on this phone';
@@ -136,7 +144,7 @@
   function audit(s) { var lb = label(s); return window.MBGuard.list(500).filter(function (e) { return String(e.d || '').indexOf(lb) >= 0; }).sort(function (a, b) { return a.t - b.t; }); }
   function openSheet(id) {
     var s = saleById(id); if (!s) return; openId = id;
-    var h = '<div class="sh-head"><div class="t"><b>' + esc(label(s)) + '</b><span>' + esc(S.fmtDT(s.t)) + ' · ' + esc(S.typeText(s.type)) + (s.ref ? ' · Refunded' : '') + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
+    var h = '<div class="sh-head"><div class="t"><b>' + esc(label(s)) + '</b><span>' + esc(S.fmtDT(s.t)) + ' · ' + esc(S.typeText(s.type)) + (s.cor ? ' · Corrected' : '') + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
     (s.lines || []).forEach(function (l) {
       var unit = Number(l.price) || 0; (l.addons || []).forEach(function (a) { unit += Number(a.p) || 0; });
       var meta = []; if (l.opt) meta.push(l.opt); (l.addons || []).forEach(function (a) { meta.push('+ ' + a.n); });
@@ -152,15 +160,17 @@
     var tr = ['Created ' + S.fmtDT(s.t) + (s.emp ? ' · ' + s.emp : '')], rep = S.sales().filter(function (x) { return x.fix === s.id; })[0];
     if (s.fix) { var old = saleById(s.fix); tr.push('Correction of ' + (old ? label(old) : 'an earlier order')); }
     var logs = audit(s), hadRef = false, prints = 0;
-    logs.forEach(function (e) { if (e.a === 'Reprint') { prints++; return; } if (/refund/i.test(e.a)) hadRef = true; tr.push(S.fmtDT(e.t) + ' · ' + e.a + (e.by ? ' · ' + e.by : '') + (e.why ? ' · ' + e.why : '')); });
-    if (s.ref && !hadRef) tr.push('Refunded' + (s.refT ? ' ' + S.fmtDT(s.refT) : ''));
+    logs.forEach(function (e) { if (e.a === 'Reprint') { prints++; return; } if (/correct/i.test(e.a)) hadRef = true; tr.push(S.fmtDT(e.t) + ' · ' + e.a + (e.by ? ' · ' + e.by : '') + (e.why ? ' · ' + e.why : '')); });
+    if (s.cor && !hadRef) tr.push('Corrected' + (s.corT ? ' ' + S.fmtDT(s.corT) : '') + ' · not counted in sales, no money returned');
     if (rep) tr.push('Corrected by ' + label(rep));
     if (s.removed && s.removed.length) tr.push('Taken out before payment: ' + s.removed.map(function (r) { return r.qty + ' x ' + r.name; }).join(', '));
     tr.push(prints ? 'Reprinted ' + prints + (prints === 1 ? ' time' : ' times') : 'Not reprinted');
     h += '<div class="trail">' + tr.map(function (t) { return '<div>' + esc(t) + '</div>'; }).join('') + '</div>';
     h += '<button class="prow" data-act="img"><div class="what"><b>Share as image</b></div><i>&#8250;</i></button><button class="prow" data-act="text"><div class="what"><b>Share as text</b></div><i>&#8250;</i></button>' +
       '<button class="prow" data-act="mail"><div class="what"><b>Email</b></div><i>&#8250;</i></button>' +
-      (s.ref ? '' : '<button class="prow" data-act="fix"><div class="what"><b>Correct</b><span class="s">Refund this and open it again to change</span></div><i>&#8250;</i></button><button class="prow" data-act="refund"><div class="what"><b class="bad">Refund</b></div><i>&#8250;</i></button>');
+      (s.cor ? '' : (S.current() && s.shift === S.current().no
+        ? '<button class="prow" data-act="fix"><div class="what"><b>Correct and re-record</b><span class="s">Open it again to change the items or the payment method. No money is returned.</span></div><i>&#8250;</i></button><button class="prow" data-act="corrected"><div class="what"><b class="bad">Mark corrected</b><span class="s">Leave it out of the sales totals</span></div><i>&#8250;</i></button>'
+        : '<div class="help2" style="padding:10px 16px">Only orders of the open shift can be corrected. This one is from a closed shift or there is no shift open.</div>'));
     h += '</div><div class="sh-foot"><button class="text-btn" data-close>Close</button><button class="primary" data-act="print">Reprint</button></div>';
     $('sheet').innerHTML = h; $('shade').classList.add('on');
     var f0 = $('sheet').querySelector('input:not([type=checkbox]):not([type=radio]), select'); if (f0) setTimeout(function () { f0.focus(); }, 30);
@@ -192,14 +202,14 @@
       var blob = await toImage(receiptText(s)), f = new File([blob], fileName(s) + '.png', { type: 'image/png' });
       try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Receipt ' + lb }); else { saveBlob(f.name, blob); D.toast('Image saved'); } }
       catch (e) { if (e && e.name !== 'AbortError') D.toast('Could not share'); }
-    } else if (a === 'refund') {
-      var other = S.current() ? s.shift !== S.current().no : true;
-      var rp = await S.refundPrompt({ title: 'Refund ' + lb, detail: N(s.net) + ' will be counted as money returned. This cannot be undone.' + (other ? ' This order is from another shift. The refund is counted in the shift that is open now.' : '') });
+    } else if (a === 'corrected') {
+      if (!S.current() || s.shift !== S.current().no) { D.toast('Only orders of the open shift can be corrected'); return; }
+      var rp = await S.correctPrompt({ title: 'Mark ' + lb + ' corrected', detail: N(s.net) + ' will be left out of the sales totals and the drawer. No money is returned. If the order was wrong, record the right one again.' });
       if (!rp.ok) return;
-      var g = await window.MBGuard.ask({ title: 'Refund ' + lb, detail: N(s.net) + ' will be counted as money returned.' });
+      var g = await window.MBGuard.ask({ title: 'Mark ' + lb + ' corrected', detail: N(s.net) + ' will be left out of the sales totals.' });
       if (!g.ok) return;
-      if (!S.refund(s.id, rp.stock)) { D.toast('Could not refund this order. Storage may be full.'); return; }
-      window.MBGuard.log('Refund', lb + ' · ' + N(s.net), [rp.reason, g.reason].filter(Boolean).join(' · ')); delete hayC[s.id]; paint(); openSheet(s.id); D.toast('Order refunded');
+      if (!S.markCorrected(s.id, rp.stock)) { D.toast('Could not mark this order corrected. Storage may be full.'); return; }
+      window.MBGuard.log('Corrected', lb + ' · ' + N(s.net), [rp.reason, g.reason].filter(Boolean).join(' · ')); delete hayC[s.id]; paint(); openSheet(s.id); D.toast('Order marked corrected');
     } else if (a === 'fix') {
       location.href = '../pos/?fix=' + encodeURIComponent(s.id);
     }
@@ -218,7 +228,7 @@
   function q(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
   $('csv').onclick = function () {
     var rows = ['Date,Time,Shift,Receipt,Order,Items,Gross,Discount,Net,Payment,Dining,Employee,Status'];
-    filtered().forEach(function (s) { rows.push([dayOf(s), q(S.fmtTime(s.t)), s.shift == null ? '' : s.shift, q(label(s)), s.n, q(itemsText(s)), s.gross, s.disc || 0, s.net, q(payNames(s)), q(S.typeText(s.type)), q(s.emp || ''), s.ref ? 'Refunded' : 'Paid'].join(',')); });
+    filtered().forEach(function (s) { rows.push([dayOf(s), q(S.fmtTime(s.t)), s.shift == null ? '' : s.shift, q(label(s)), s.n, q(itemsText(s)), s.gross, s.disc || 0, s.net, q(payNames(s)), q(S.typeText(s.type)), q(s.emp || ''), s.cor ? 'Corrected' : 'Paid'].join(',')); });
     D.download('marina-bays-receipts.csv', rows.join('\n'), 'text/csv'); D.toast('CSV saved (' + (rows.length - 1) + ' receipts)');
   };
   var qt; $('q').addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { st.q = $('q').value; st.limit = 50; paint(); }, 150); });
