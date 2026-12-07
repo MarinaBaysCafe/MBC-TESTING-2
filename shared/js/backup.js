@@ -40,6 +40,42 @@
     try { localStorage.setItem(META, JSON.stringify({ t: Date.now(), size: text.length })); } catch (e) {}
     return text.length;
   }
+  /* ---------- locked backup (password) ----------
+     The password makes a key with PBKDF2 (SHA-256, 250000 rounds, a new random salt each time). The file is then locked with AES-GCM 256,
+     which also notices a wrong password or a damaged file. The password is never saved. If it is lost, the file cannot be opened by anyone. */
+  var ENC = 'marinabays-enc', ENC_ITER = 250000;
+  function canLock() { return !!(window.crypto && window.crypto.subtle && window.TextEncoder && window.TextDecoder); }
+  function toB64(buf) { var a = new Uint8Array(buf), s = '', i; for (i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return btoa(s); }
+  function fromB64(t) { var s = atob(t), a = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  async function lockKey(pw, salt, iter) {
+    var base = await window.crypto.subtle.importKey('raw', new TextEncoder().encode(String(pw)), 'PBKDF2', false, ['deriveKey']);
+    return window.crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  function isEncrypted(text) { try { var o = JSON.parse(text); return !!o && o.app === ENC; } catch (e) { return false; } }
+  async function encrypt(text, pw) {
+    if (!canLock()) throw new Error('A locked backup needs the https link of the app.');
+    if (String(pw || '').length < 6) throw new Error('The password must be at least 6 characters.');
+    var salt = window.crypto.getRandomValues(new Uint8Array(16)), iv = window.crypto.getRandomValues(new Uint8Array(12)), key = await lockKey(pw, salt, ENC_ITER);
+    var ct = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(text));
+    return JSON.stringify({ app: ENC, v: 1, kdf: 'PBKDF2-SHA256', iter: ENC_ITER, salt: toB64(salt), iv: toB64(iv), data: toB64(ct) });
+  }
+  async function decrypt(text, pw) {
+    var o; try { o = JSON.parse(text); } catch (e) { throw new Error('The file is not readable.'); }
+    if (!o || o.app !== ENC || !o.salt || !o.iv || !o.data) throw new Error('That is not a locked Marina Bay\'s backup.');
+    if (!canLock()) throw new Error('A locked backup needs the https link of the app.');
+    var iter = +o.iter; if (!(iter >= 100000 && iter <= 2000000)) throw new Error('The file is damaged.');
+    try {
+      var key = await lockKey(pw, fromB64(o.salt), iter);
+      var pt = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(o.iv) }, key, fromB64(o.data));
+      return new TextDecoder().decode(pt);
+    } catch (e) { throw new Error('Wrong password, or the file is damaged.'); }
+  }
+  async function saveLocked(pw, name) {
+    var text = await encrypt(JSON.stringify(build()), pw);
+    window.MBData.download(name || ('marina-bays-backup-' + (window.MBData.todayPH ? window.MBData.todayPH() : stamp()) + '-locked.json'), text);
+    try { localStorage.setItem(META, JSON.stringify({ t: Date.now(), size: text.length, locked: true })); } catch (e) {}
+    return text.length;
+  }
   function lastAt() { var m = meta(); return m.t || 0; }
   // whole days since the last saved backup, or null if there never was one
   function daysSince() { var t = lastAt(); return t ? Math.floor((Date.now() - t) / 86400000) : null; }
@@ -121,6 +157,6 @@
     if (r.ok) { try { localStorage.removeItem(UNDO); localStorage.removeItem('marinabays_gone_v1'); } catch (e) {} }
     return r;
   }
-  window.MBBackup = { save: save, build: build, check: check, restore: restore, undoRestore: undoRestore, hasUndo: hasUndo, undoInfo: undoInfo, dropOldUndo: dropOldUndo,
+  window.MBBackup = { save: save, saveLocked: saveLocked, encrypt: encrypt, decrypt: decrypt, isEncrypted: isEncrypted, canLock: canLock, build: build, check: check, restore: restore, undoRestore: undoRestore, hasUndo: hasUndo, undoInfo: undoInfo, dropOldUndo: dropOldUndo,
     lastAt: lastAt, daysSince: daysSince, reminder: reminder, hasData: hasData, keys: ownKeys };
 })();

@@ -13,7 +13,7 @@
       var d = document.createElement('div'); d.id = 'mb-quota'; d.setAttribute('role', 'alert');
       d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99990;background:#b3261e;color:#fff;border-radius:10px;padding:12px 14px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.3)';
       d.innerHTML = '<b>This phone is out of storage. The last change was NOT saved.</b><div style="margin:4px 0 8px">Save a backup in Data, then free space (for example by clearing old shifts), before you take more orders.</div>' +
-        '<a href="' + (location.pathname.replace(/apps\/[^/]*\/.*$/, '') || '/') + 'apps/data/" style="color:#fff;font-weight:700;margin-right:16px">Open Data</a><button type="button" style="background:none;border:1px solid #fff;color:#fff;border-radius:6px;padding:6px 12px;font:inherit">Close</button>';
+        '<a href="' + (location.pathname.replace(/apps\/[^/]*\/.*$/, '') || '/') + 'apps/data/" style="color:#fff;font-weight:700;margin-right:10px;border:1px solid #fff;border-radius:6px;padding:6px 12px;text-decoration:none">Open Data</a><button type="button" style="background:none;border:1px solid #fff;color:#fff;border-radius:6px;padding:6px 12px;font:inherit">Close</button>';
       d.querySelector('button').onclick = function () { d.remove(); };
       document.body.appendChild(d);
     }

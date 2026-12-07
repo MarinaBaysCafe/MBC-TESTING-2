@@ -3,5 +3,5 @@
   "private": true,
   "description": "Test tooling only. The app itself has no dependencies and no build step.",
   "scripts": { "test": "node tests/run.js" },
-  "devDependencies": { "jsdom": "^31.0.1" }
+  "devDependencies": { "jsdom": "^31.0.1", "fake-indexeddb": "^6.2.8" }
 }

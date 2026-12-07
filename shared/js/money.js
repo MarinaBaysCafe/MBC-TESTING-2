@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. */
-/* Money in whole centavos (integers). Not used by the app screens yet: this is the tested base for the
-   discount, VAT and centavo work. All rounding is "half up" and done with integer maths only. */
+/* Money in whole centavos (integers). Used by the POS Charge screen for discounts and VAT
+   (the sale total and the shift reports round with r2 in shift-lib.js). All rounding is "half up" and done with integer maths only. */
 (function (root) {
   'use strict';
   function sign(n) { return n < 0 ? -1 : 1; }

@@ -74,7 +74,7 @@ async function open(file, query, pre) {
   dom.window.close();
   // ---- menu app publish box
   let published = null;
-  dom = await open('apps/menu/', '', w => { w.__st = { user: null }; });
+  dom = await open('apps/menu/', '', w => { w.__st = { user: null }; w.localStorage.setItem('marinabays_menu_v1', JSON.stringify(require('./fixtures').menu())); });
   d = dom.window.document;
   ok(/Not published yet/.test(d.getElementById('pubStatus').textContent) && /Sign in on the Sync page/.test(d.getElementById('pubStatus').textContent) && d.getElementById('pubGo').disabled, 'menu app: not signed in, button is off and says why');
   dom.window.MBCloud = Object.assign(dom.window.MBCloud || {}, { status: () => ({ user: 'a@b.c' }), publishMenu: async j => { published = j; } });

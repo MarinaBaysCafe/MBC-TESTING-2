@@ -5,7 +5,7 @@
    After a shift is closed, the cups and lids that its drinks used are put into OUT on the Bar sheet of that day
    (12oz dabba, 16oz dabba, 22oz dabba, 12oz double wall, Dome lids, Flat lids, Black lids). The numbers come from the
    sales of every CLOSED shift on that date (Philippine date of the sale), so they are always worked out again from the
-   sales and never added up by hand: closing a second shift, a refund or a deleted shift just changes the total.
+   sales and never added up by hand: closing a second shift, a correction or a deleted shift just changes the total.
 
    Two fields on the Bar row keep this tidy:
      a = how much the closed shifts used (from sales)       u = OUT, the number the sheet uses
@@ -26,7 +26,7 @@
   function phDate(ts) { return phFmt.format(new Date(ts)); }
   function addDays(d, n) { var x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
   function today() { return phDate(Date.now()); }
-  function r2(n) { return Math.round(n * 100) / 100; }
+  function r2(n) { n = Number(n) || 0; var a = Math.abs(n), r = /e/i.test(String(a)) ? Math.round(a * 100) / 100 : Number(Math.round(Number(a + 'e2')) + 'e-2'); return r === 0 ? 0 : (n < 0 ? -r : r); }   // centavo rounding that does not drop 1.005 to 1
   function qty(v) {                                     // same reading as the sheet: "" -> null, "os" -> 0, "3,5" -> 3.5
     if (v == null) return null;
     var s = String(v).trim(); if (s === '') return null;
@@ -69,7 +69,7 @@
     return null;
   }
   /* what the CLOSED shifts used on each date: { date: { "16oz dabba": 12, "Flat lids": 9 } }.
-     A sale counts when its shift is closed. A refunded sale still counts (the drink was made) unless it was refunded
+     A sale counts when its shift is closed. A corrected sale still counts (the drink was made) unless it was corrected
      with "Return cups/lids to stock" (sale.ret). */
   function wantsByDate(dates) {
     var out = {}, closed = {}, sales;
@@ -77,7 +77,7 @@
     (readJson(SHIFTS_KEY, { hist: [] }).hist || []).forEach(function (h) { if (h && h.no != null) closed[h.no] = 1; });
     sales = readJson(SALES_KEY, { sales: [] }).sales;
     (Array.isArray(sales) ? sales : []).forEach(function (s) {
-      if (!s || !s.lines || !closed[s.shift] || (s.ref && s.ret)) return;
+      if (!s || !s.lines || !closed[s.shift] || (s.cor && s.ret)) return;
       var d = phDate(s.t), w = out[d]; if (!w) return;
       s.lines.forEach(function (l) {
         var q = Number(l.qty) || 0; if (!(q > 0)) return;
@@ -114,7 +114,7 @@
     return changed;
   }
   /* Work out these dates again from the sales and update the sheet. Safe to call as often as you like.
-     Called when a shift is closed, a refund returns cups and lids, a shift is deleted, and when the inventory page opens. */
+     Called when a shift is closed, a correction returns cups and lids, a shift is deleted, and when the inventory page opens. */
   function syncDates(dates) {
     var seen = {}, list = [], l, n = 0, w;
     (dates || []).forEach(function (d) { if (/^\d{4}-\d{2}-\d{2}$/.test(d) && !seen[d]) { seen[d] = 1; list.push(d); } });

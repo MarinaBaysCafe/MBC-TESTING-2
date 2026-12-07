@@ -17,30 +17,40 @@ function eq(a, b) { var x = JSON.stringify(a), y = JSON.stringify(b); if (x !== 
 var tests = [];
 function test(n, f) { tests.push({ n: n, f: f }); }
 
+/* New receipt numbers: #<shift>-<queue, 2 digits>-<MMDDYY> (the order's Philippine date). The queue goes up by one in each shift. */
+function qOf(s) { return /^#1-(\d{2,})-\d{6}$/.exec(s.rno) ? +/^#1-(\d{2,})-/.exec(s.rno)[1] : null; }
 test('receipt numbers go up by one', function () {
   var S = boot(); S.start(500, 'Ana');
-  eq([sell(S).rno, sell(S).rno, sell(S).rno], ['#1-1', '#1-2', '#1-3']);
+  eq([qOf(sell(S)), qOf(sell(S)), qOf(sell(S))], [1, 2, 3]);
+});
+test('receipt number form: #50-01-120726 for shift 50, queue 1, 7 Dec 2026 (Philippine time)', function () {
+  var S = boot();
+  eq(S.receiptNo(50, 1, Date.UTC(2026, 11, 7, 4)), '#50-01-120726');
+  eq(S.receiptNo(50, 12, Date.UTC(2026, 11, 7, 4)), '#50-12-120726');
+  eq(S.receiptNo(50, 100, Date.UTC(2026, 11, 7, 4)), '#50-100-120726');
+  eq(S.receiptNo(3, 2, Date.UTC(2026, 11, 6, 17)), '#3-02-120726', 'after 16:00 UTC it is already the next day in Manila (7 Dec)');
+  eq([S.isNewNo('#50-01-120726'), S.isNewNo('#1-057'), S.isNewNo('#1-2')], [true, false, false]);
 });
 test('a deleted order never gives its receipt number to the next order', function () {
   var S = boot(); S.start(500, 'Ana'); sell(S); sell(S); var last = sell(S);
-  S.deleteSale(last.id); eq(sell(S).rno, '#1-4');
+  S.deleteSale(last.id); eq(qOf(sell(S)), 4);
 });
 test('numbers continue after all sales are wiped (reset) or restored', function () {
   var S = boot(); S.start(500, 'Ana'); sell(S); sell(S);
   var dev = store.marinabays_device_v1, shifts = store.marinabays_shifts_v1;
   store = { marinabays_device_v1: dev, marinabays_shifts_v1: shifts };
-  S = boot2(S, store); eq(sell(S).rno, '#1-3');
+  S = boot2(S, store); eq(qOf(sell(S)), 3);
 });
 function boot2(S, keep) { var pre = {}; Object.keys(keep).forEach(function (k) { pre[k] = JSON.parse(keep[k]); }); return boot(pre); }
 test('numbers continue after orders saved by the old numbering', function () {
   var S = boot({ marinabays_sales_v1: { sales: [{ id: 'a', rno: '#1-57', t: 1, shift: 1, n: 5, lines: [], net: 1, gross: 1, disc: 0 }] } });
-  S.start(500, 'Ana'); eq(sell(S).rno, '#1-58');
+  S.start(500, 'Ana'); eq(qOf(sell(S)), 6, 'queue carries on from the saved orders (the last was 5)');
 });
 test('a sale that could not be saved does not use up its number', function () {
   var S = boot(); S.start(500, 'Ana'); sell(S);
   failKey = 'marinabays_sales_v1';
   var s = S.makeSale([line], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 100 }], type: 'dine' });
-  eq(S.addSale(s), false); failKey = null; eq(sell(S).rno, '#1-2');
+  eq(S.addSale(s), false); failKey = null; eq(qOf(sell(S)), 2);
 });
 test('order numbers inside a shift are not reused after a delete in the middle', function () {
   var S = boot(); S.start(500, 'Ana'); var a = sell(S), b = sell(S), c = sell(S);
@@ -105,11 +115,11 @@ test('a second shift the same day adds to the same total (worked out from the sa
   eq(outOf('16oz dabba'), ['4', '4']);
   S.settleShift(2); eq(outOf('16oz dabba'), ['4', '4']);   // calling again changes nothing
 });
-test('refund keeps the cups used; refund with "return" takes them off again', function () {
+test('a correction keeps the cups used; a correction with "return" takes them off again', function () {
   var S = boot(); S.start(500, 'Ana'); var a = sell(S), b = sell(S); S.close('Ana', 700);
   eq(outOf('16oz dabba'), ['2', '2']);
-  eq(S.refund(a.id), true); eq(outOf('16oz dabba'), ['2', '2']);
-  eq(S.refund(b.id, true), true); eq([outOf('16oz dabba'), outOf('Flat lids')], [['1', '1'], ['1', '1']]);
+  eq(S.markCorrected(a.id), true); eq(outOf('16oz dabba'), ['2', '2']);
+  eq(S.markCorrected(b.id, true), true); eq([outOf('16oz dabba'), outOf('Flat lids')], [['1', '1'], ['1', '1']]);
 });
 test('a number typed over OUT stays, and the sales number is kept beside it', function () {
   var S = boot(); S.start(500, 'Ana'); sell(S); sell(S); sell(S); S.close('Ana', 700);
@@ -147,6 +157,18 @@ test('the standalone app data is copied in once when the new key is empty', func
   boot({ cafe_inventory_v1: { v: 2, sheets: { bar: '# A\nBeans' }, days: { '2026-11-01': { bar: { staff: 'Z', rows: {} } } } } });
   eq(global.MBDailyInv.adoptLegacy(), true); eq(JSON.parse(store[KEY]).days['2026-11-01'].bar.staff, 'Z');
   eq(global.MBDailyInv.adoptLegacy(), false);
+});
+
+test('r2 rounds half centavos up, not down (1.005, 0.285, 1.255)', function () {
+  var S = boot(); eq([S.r2(1.005), S.r2(0.285), S.r2(1.255), S.r2(2.675), S.r2(0.1 + 0.2)], [1.01, 0.29, 1.26, 2.68, 0.3]);
+  eq([S.r2(-1.005), S.r2(0), S.r2('x'), S.r2(1e-7)], [-1.01, 0, 0, 0]);
+});
+test('many lines with odd prices add up exactly', function () {
+  var S = boot(); S.start(0, 'Ana');
+  var lines = [];
+  for (var i = 0; i < 300; i++) lines.push({ name: 'x', opt: '', price: 0.1, qty: 3, addons: [{ n: 'a', p: 0.2 }] });
+  var s = S.makeSale(lines, { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 1000 }], type: 'dine' });
+  eq(s.gross, 270); eq(s.net, 270);
 });
 
 var fail = 0;

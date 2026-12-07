@@ -120,6 +120,42 @@ test('one phone deletes an expense, the other adds one: the delete stays and the
   x.A.goOnline(); await settle([x.A, x.B]); x.B.goOnline(); await settle([x.A, x.B]);
   eq(days(x.A, D1), ['e2', 'e3']); eq(days(x.B, D1), ['e2', 'e3']);
 });
+test('the order of the categories (Drinks, Food...) travels with the menu and a reorder on one phone reaches the other', async function () {
+  var K = 'marinabays_menu_v1', cats = [{ id: 'a', name: 'Hot', group: 'Drinks' }, { id: 'b', name: 'Mains', group: 'Food' }];
+  var x = await pair(100, []);
+  x.A.set(K, { categories: cats, items: [], addonGroups: [], groups: ['Drinks', 'Food'] }); await settle([x.A, x.B]);
+  eq(x.B.get(K).groups, ['Drinks', 'Food']);
+  x.B.set(K, { categories: cats, items: [], addonGroups: [], groups: ['Food', 'Pastries', 'Drinks'] }); await settle([x.A, x.B]);
+  eq(x.A.get(K).groups, ['Food', 'Pastries', 'Drinks']);
+});
+var CFGK = 'marinabays_config_v1';
+test('a changed setting on one phone reaches the other, and the other phone does not upload its old copy over it', async function () {
+  var x = await pair(100, []);
+  x.A.set(CFGK, { a: 1 }); await settle([x.A, x.B]); eq(x.B.get(CFGK), { a: 1 });
+  x.A.set(CFGK, { a: 2 }); await settle([x.A, x.B]);
+  eq(x.B.get(CFGK), { a: 2 }); eq(x.A.get(CFGK), { a: 2 }); eq(cloudDoc(x.db, 'sync_config', 'cfg'), { a: 2 });
+});
+test('the second phone can change it back and the first one follows (no ping-pong)', async function () {
+  var x = await pair(100, []);
+  x.A.set(CFGK, { a: 1 }); await settle([x.A, x.B]);
+  x.B.set(CFGK, { a: 3 }); await settle([x.A, x.B]);
+  eq(x.A.get(CFGK), { a: 3 }); eq(x.B.get(CFGK), { a: 3 }); eq(cloudDoc(x.db, 'sync_config', 'cfg'), { a: 3 });
+});
+test('two phones change the same setting while offline: nothing is lost silently, both end up the same', async function () {
+  var x = await pair(100, []);
+  x.A.set(CFGK, { a: 1 }); await settle([x.A, x.B]);
+  x.A.goOffline(); x.B.goOffline(); x.A.set(CFGK, { a: 'A' }); x.B.set(CFGK, { a: 'B' });
+  x.A.goOnline(); await settle([x.A, x.B]); x.B.goOnline(); await settle([x.A, x.B]);
+  eq(JSON.stringify(x.A.get(CFGK)), JSON.stringify(x.B.get(CFGK)));
+});
+var AVAIL = 'marinabays_avail_v1';
+test('out of stock: marking an item on one phone reaches the other, and putting it back reaches the first', async function () {
+  var x = await pair(100, [E('e1', 10)]);
+  x.A.set(AVAIL, { i1: { o: 1, t: 100 } }); await settle([x.A, x.B]);
+  eq(x.B.get(AVAIL), { i1: { o: 1, t: 100 } }); eq(cloudDoc(x.db, 'sync_avail', 'i:i1'), { o: 1, t: 100 });
+  x.B.set(AVAIL, { i1: { o: 0, t: 200 }, i2: { o: 1, t: 150 } }); await settle([x.A, x.B]);
+  eq(x.A.get(AVAIL), { i1: { o: 0, t: 200 }, i2: { o: 1, t: 150 } });
+});
 test('two phones sell stock at the same time: both sales count', async function () {
   var x = await pair(100, []);
   x.A.goOffline(); x.B.goOffline();
@@ -209,7 +245,7 @@ test('the sync memory is small: sales are kept as short fingerprints, not a seco
 test('changing one sale uploads only that sale', async function () {
   var db = makeDb(), pre = {}; pre[SALES] = bigSales(50);
   var A = makePhone('A', db, { preload: pre }); await settle([A]);
-  var w = db.writes, o = A.get(SALES); o.sales[7].ref = 1; A.set(SALES, o); await settle([A]);
+  var w = db.writes, o = A.get(SALES); o.sales[7].cor = 1; A.set(SALES, o); await settle([A]);
   eq(db.writes - w, 1);
 });
 test('upgrade from the older sync memory: nothing is uploaded again and nothing is lost', async function () {
@@ -222,7 +258,7 @@ test('upgrade from the older sync memory: nothing is uploaded again and nothing 
   eq(db.writes, w); eq(pendingTotal(C), 0);
   if (!C.ls.getItem('marinabays_sync_v2')) throw new Error('no new sync memory written');
   if (!C.ls.getItem('marinabays_sync_v1')) throw new Error('older sync memory removed too early');
-  var o = C.get(SALES); o.sales[3].ref = 1; C.set(SALES, o); await settle([C]);
+  var o = C.get(SALES); o.sales[3].cor = 1; C.set(SALES, o); await settle([C]);
   eq(db.writes - w, 1);
 });
 

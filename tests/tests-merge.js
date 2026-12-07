@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. */
 /* Stale-tab merge in app-data.js (mergeById, markGone, saveMenu, saveInventory). Runs the real file with a fake storage. node tests/tests-merge.js */
 var fs = require('fs'), path = require('path');
+var FX = require('./fixtures');
 var store = {}, failKey = null;
 global.localStorage = { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { if (k === failKey) throw new Error('QuotaExceededError'); store[k] = String(v); }, removeItem: function (k) { delete store[k]; } };
 global.sessionStorage = global.localStorage; global.window = global; global.navigator = {}; global.addEventListener = function () {};
@@ -8,7 +9,10 @@ global.document = { addEventListener: function () {}, getElementById: function (
 /* "A tab" = a fresh copy of app-data.js that shares the same storage. */
 function tab() {
   delete global.MBData; delete global.MB_DEFAULT_MENU; delete global.MB_DEFAULT_INVENTORY;
-  ['menu-default.js', 'inventory-default.js', 'app-data.js'].forEach(function (f) { (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'shared', 'js', f), 'utf8')); });
+  ['menu-default.js', 'inventory-default.js', 'app-data.js'].forEach(function (f) {
+    if (f === 'app-data.js') { global.MB_DEFAULT_MENU = FX.menu(); global.MB_DEFAULT_INVENTORY = FX.inventory(); }   // the real defaults are empty, so use the sample data
+    (0, eval)(fs.readFileSync(path.join(__dirname, '..', 'shared', 'js', f), 'utf8'));
+  });
   return global.MBData;
 }
 var tests = [], fails = 0;

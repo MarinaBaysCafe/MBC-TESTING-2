@@ -1,12 +1,14 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. */
 /* Data page, Home banner, shift-close offer and the full-storage message, in jsdom on the real pages. Needs jsdom. */
 var K = require('./jsdom-kit'), ok = K.ok;
+/* Charge asks "Read the order back" and "Confirm payment" before a sale is saved. Confirm both when they show. */
+async function readBackPop(w, d, K) { for (var i = 0; i < 2; i++) { await K.sleep(20); var b = d.querySelector('[data-cb="1"]'); if (!b) break; K.click(w, b); } await K.sleep(20); }
 var SALES = { sales: [{ id: 's1', net: 100, lines: [{ name: 'x', qty: 1 }], t: Date.now(), shift: 1 }] };
 (async function () {
   await K.start();
   var dom, w, d;
   // ---- Home banner
-  dom = await K.open('apps/home/', { seed: { marinabays_sales_v1: SALES } }); w = dom.window; d = w.document;
+  dom = await K.open('apps/home/', { wait: 1800, seed: { marinabays_sales_v1: SALES } }); w = dom.window; d = w.document;
   ok(dom.errors.length === 0, 'home loads with no script errors (' + dom.errors.join('|') + ')');
   ok(!d.getElementById('bkBar').hidden && /No backup has been saved yet/.test(d.getElementById('bkBar').textContent) && d.querySelector('#bkBar a').getAttribute('href') === '../data/', 'home warns when sales exist and no backup was ever saved');
   dom = await K.open('apps/home/', { seed: { marinabays_sales_v1: SALES, marinabays_backup_v1: { t: Date.now() - 8 * 86400000 } } });
@@ -76,7 +78,7 @@ var SALES = { sales: [{ id: 's1', net: 100, lines: [{ name: 'x', qty: 1 }], t: D
   dom = await K.open('apps/pos/', { seed: { marinabays_config_v1: { tags: { ask: false } }, marinabays_cart_v1: [{ name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 1, k: 'k1' }] }, pre: fullOn('marinabays_sales_v1') }); w = dom.window; d = w.document;
   ok(!d.getElementById('mb-quota'), 'no storage message while storage works');
   w.MBShift.start(100, 'Ana'); K.click(w, d.getElementById('openCart')); await K.sleep(20); K.click(w, d.getElementById('chargeBtn')); await K.sleep(20);
-  K.click(w, d.getElementById('payGo')); await K.sleep(80);
+  K.click(w, d.getElementById('payGo')); await K.sleep(80); await readBackPop(w, d, K);
   ok(!!d.getElementById('mb-quota') && /NOT saved/.test(d.getElementById('mb-quota').textContent), 'full storage shows a red message on the page');
   ok(/Could not save the sale/.test(d.getElementById('toast').textContent), 'and the sale screen says the sale was not saved');
   ok(w.MBShift.sales().length === 0 && /Charge/.test(d.querySelector('#sheet .sh-head b').textContent), 'no sale was recorded and the Charge sheet stays open');

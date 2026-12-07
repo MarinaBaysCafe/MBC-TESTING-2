@@ -4,7 +4,7 @@ var K = require('./jsdom-kit'), ok = K.ok;
 function saved(w) { return JSON.parse(w.localStorage.getItem('marinabays_config_v1')); }
 (async function () {
   await K.start();
-  var dom = await K.open('apps/settings/'), w = dom.window, d = w.document, g;
+  var dom = await K.open('apps/settings/', { seed: { marinabays_config_v1: require('./fixtures').config() } }), w = dom.window, d = w.document, g;
   ok(dom.errors.length === 0, 'settings loads with no script errors (' + dom.errors.join('|') + ')');
   ok(d.querySelectorAll('#methods input').length === 2 && d.querySelector('#methods input').disabled, 'default methods listed, Cash is locked');
   // methods
@@ -45,7 +45,7 @@ function saved(w) { return JSON.parse(w.localStorage.getItem('marinabays_config_
   ok(/GCash/.test(d.getElementById('methods').innerHTML) && /tray/.test(d.getElementById('units').innerHTML) && /Staff/.test(d.getElementById('discs').innerHTML), 'after reload method, unit and discount are listed');
   // reset and undo
   K.click(w, d.getElementById('reset')); g = saved(w);
-  ok(g.methods.length === 2 && g.autoPrint === true && g.vatRegistered === false, 'reset goes back to defaults');
+  ok(g.methods.length === 1 && g.methods[0].id === 'cash' && g.autoPrint === true && g.vatRegistered === false, 'reset goes back to defaults');
   K.click(w, d.getElementById('undo')); g = saved(w);
   ok(g.methods.length === 3 && g.vatRegistered === true && g.autoPrint === false, 'undo brings the old settings back');
   var asked = dom.asked.length; w.localStorage.removeItem('marinabays_config_v1_backup'); K.click(w, d.getElementById('undo'));
@@ -57,7 +57,7 @@ function saved(w) { return JSON.parse(w.localStorage.getItem('marinabays_config_
   w.close(); dom = await K.open('apps/settings/', { seed: { 'marinabays_config_v1': { methods: [{ id: 'cash', name: 'Cash', cash: true }, { id: 'x', name: '"><img src=x onerror=window.__p=1>', cash: false }] } } });
   ok(!dom.window.__p && dom.window.document.querySelectorAll('#methods img').length === 0, 'a method name with markup stays text');
   // activity log
-  w.close(); dom = await K.open('apps/settings/', { seed: { 'marinabays_audit_v1': [{ t: Date.now(), a: 'Refund', d: '#1-1 · ₱120', by: '<b>Ana</b>', pos: 'POS 1', why: 'wrong' }] } });
-  ok(/Refund/.test(dom.window.document.getElementById('audit').textContent) && dom.window.document.querySelectorAll('#audit b').length === 1, 'activity log lists entries and escapes the cashier name');
+  w.close(); dom = await K.open('apps/settings/', { seed: { 'marinabays_audit_v1': [{ t: Date.now(), a: 'Corrected', d: '#1-1 · ₱120', by: '<b>Ana</b>', pos: 'POS 1', why: 'wrong' }] } });
+  ok(/Corrected/.test(dom.window.document.getElementById('audit').textContent) && dom.window.document.querySelectorAll('#audit b').length === 1, 'activity log lists entries and escapes the cashier name');
   K.done();
 })().catch(function (e) { console.log('CRASH ' + (e && e.stack || e)); process.exit(1); });

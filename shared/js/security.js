@@ -1,7 +1,8 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved.
    PIN lock for the Marina Bay's Cafe apps. Loaded in the <head> of every page.
    The PIN is never stored. Only a salted PBKDF2 hash is kept on this device.
-   This keeps casual users out. It does not encrypt the data stored in the browser. */
+   This keeps casual users out. It does not encrypt the data stored in the browser.
+   An optional second PIN (the manager PIN) is needed for delete, correct, mark corrected and manual discount, see MBGuard. */
 (function () {
   var KEY = 'marinabays_security_v1';
   var S_OK = 'mb_unlocked', S_LAST = 'mb_last';
@@ -186,6 +187,26 @@
       save(); markUnlocked(); return code;
     },
     removePin: function () { delete cfg.pin; delete cfg.recovery; cfg.fails = 0; cfg.until = 0; save(); },
+    /* Manager PIN: a second PIN for delete, correct, mark corrected and manual discount. Cashiers know the lock PIN, only the manager knows this one.
+       Setting or changing it needs the lock PIN (first time) or the current manager PIN (change). It must differ from the lock PIN. */
+    hasManager: function () { return !!(cfg.mgr && cfg.mgr.hash); },
+    verifyManager: async function (pin) { return !!(cfg.mgr && cfg.mgr.hash) && canHash() && await check(cfg.mgr, String(pin)); },
+    setManagerPin: async function (pin, authPin) {
+      pin = String(pin);
+      if (!/^\d{4,6}$/.test(pin)) throw new Error('The manager PIN must be 4 to 6 digits');
+      if (!canHash()) throw new Error('A PIN needs the https link of the app');
+      if (!enabled()) throw new Error('Turn on the PIN lock first');
+      var allowed = cfg.mgr && cfg.mgr.hash ? await check(cfg.mgr, String(authPin)) : await check(cfg.pin, String(authPin));
+      if (!allowed) throw new Error(cfg.mgr && cfg.mgr.hash ? 'The current manager PIN is not right' : 'The lock PIN is not right');
+      if (await check(cfg.pin, pin)) throw new Error('The manager PIN must be different from the lock PIN');
+      var salt = randomHex(16); cfg.mgr = { salt: salt, hash: await derive(pin, salt), len: pin.length }; save(); return true;
+    },
+    // removes the manager PIN with the manager PIN itself, or with the recovery code (kept by the owner)
+    removeManagerPin: async function (secret) {
+      if (!(cfg.mgr && cfg.mgr.hash)) return true;
+      var ok = await check(cfg.mgr, String(secret)) || (!!cfg.recovery && await check(cfg.recovery, normRecovery(secret)));
+      if (!ok) return false; delete cfg.mgr; save(); return true;
+    },
     _check: guard
   };
 })();

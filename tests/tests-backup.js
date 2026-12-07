@@ -87,5 +87,48 @@ test('an old undo copy is dropped after 7 days', function () {
   seed(); store.marinabays_restore_undo_v1 = JSON.stringify({ t: Date.now() - 8 * 86400000, keys: {} }); eq(B.dropOldUndo(7), true); eq(B.hasUndo(), false);
   store.marinabays_restore_undo_v1 = JSON.stringify({ t: Date.now() - 86400000, keys: {} }); eq(B.dropOldUndo(7), false); eq(B.hasUndo(), true);
 });
-tests.forEach(function (t) { try { t.f(); console.log('PASS ' + t.n); } catch (e) { fails++; console.log('FAIL ' + t.n + '\n     ' + e.message); } });
-console.log(fails ? fails + ' failed' : 'all ' + tests.length + ' passed'); process.exit(fails ? 1 : 0);
+
+/* ---------- locked backup (password) ---------- */
+async function fails_(f) { try { await f(); } catch (e) { return e.message; } return ''; }
+test('a locked backup: the file is unreadable text, with no sales or keys visible', async function () {
+  seed(); var enc = await B.encrypt(JSON.stringify(B.build()), 'secret pw'), o = JSON.parse(enc);
+  eq(o.app, 'marinabays-enc'); eq(o.iter >= 200000, true); eq(B.isEncrypted(enc), true);
+  eq(/marinabays_sales_v1|"net":100|"sales"|Latte|secret pw/.test(enc), false, 'nothing readable inside');
+  eq(B.check(enc).ok, false, 'a locked file is refused by check() until it is opened');
+});
+test('opening a locked backup with the right password gives the same backup back', async function () {
+  seed(); var plain = JSON.stringify(B.build()), enc = await B.encrypt(plain, 'secret pw');
+  eq(await B.decrypt(enc, 'secret pw'), plain); var c = B.check(await B.decrypt(enc, 'secret pw')); eq(c.ok, true); eq(c.sales, 1);
+});
+test('a wrong password, a changed byte and a wrong file are all refused', async function () {
+  seed(); var enc = await B.encrypt(JSON.stringify(B.build()), 'secret pw');
+  eq(await fails_(function () { return B.decrypt(enc, 'Secret pw'); }), 'Wrong password, or the file is damaged.');
+  eq(await fails_(function () { return B.decrypt(enc, ''); }), 'Wrong password, or the file is damaged.');
+  var o = JSON.parse(enc), raw = Buffer.from(o.data, 'base64'); raw[10] ^= 1; o.data = raw.toString('base64');
+  eq(await fails_(function () { return B.decrypt(JSON.stringify(o), 'secret pw'); }), 'Wrong password, or the file is damaged.');
+  eq(await fails_(function () { return B.decrypt(JSON.stringify(Object.assign(JSON.parse(enc), { iter: 5 })), 'secret pw'); }), 'The file is damaged.');
+  eq(await fails_(function () { return B.decrypt('{"app":"marinabays","keys":{}}', 'x'); }), 'That is not a locked Marina Bay\'s backup.');
+  eq(await fails_(function () { return B.decrypt('nope', 'x'); }), 'The file is not readable.');
+});
+test('every locked file is different (new salt and iv), and a short password is refused', async function () {
+  seed(); var a = JSON.parse(await B.encrypt('x', 'secret pw')), b = JSON.parse(await B.encrypt('x', 'secret pw'));
+  eq(a.salt !== b.salt && a.iv !== b.iv && a.data !== b.data, true);
+  eq(await fails_(function () { return B.encrypt('x', '12345'); }), 'The password must be at least 6 characters.');
+  eq(await fails_(function () { return B.encrypt('x', ''); }), 'The password must be at least 6 characters.');
+});
+test('saveLocked downloads one locked file and remembers the time; the backup reminder is satisfied', async function () {
+  seed(); await B.saveLocked('secret pw'); eq(downloads.length, 1); eq(/^marina-bays-backup-2026-11-26-locked\.json$/.test(downloads[0].n), true);
+  eq(B.isEncrypted(downloads[0].t), true); eq(B.daysSince(), 0); eq(B.reminder(7), null);
+  eq(JSON.stringify(JSON.parse(await B.decrypt(downloads[0].t, 'secret pw')).keys).indexOf('SECRET'), -1, 'still no PIN hash inside');
+  seed(); eq(await fails_(function () { return B.saveLocked('abc'); }), 'The password must be at least 6 characters.'); eq(downloads.length, 0);
+});
+test('a locked backup restores the data end to end', async function () {
+  seed(); await B.saveLocked('secret pw'); var file = downloads[0].t;
+  store = { marinabays_sales_v1: JSON.stringify({ sales: [] }) };
+  var c = B.check(await B.decrypt(file, 'secret pw')); eq(c.ok, true); eq(B.restore(c).ok, true); eq(JSON.parse(store.marinabays_sales_v1).sales.length, 1);
+});
+
+(async function () {
+  for (var i = 0; i < tests.length; i++) { var t = tests[i]; try { await t.f(); console.log('PASS ' + t.n); } catch (e) { fails++; console.log('FAIL ' + t.n + '\n     ' + e.message); } }
+  console.log(fails ? fails + ' failed' : 'all ' + tests.length + ' passed'); process.exit(fails ? 1 : 0);
+})();

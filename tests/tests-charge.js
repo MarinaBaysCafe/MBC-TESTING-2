@@ -28,6 +28,8 @@ async function pos(seed, keepStore) {
   await sleep(700); dom.errors = errors; return dom;
 }
 function click(w, el) { el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); }
+/* Charge now asks two things first: "Read the order back" and "Confirm payment". Confirm both (when they show). */
+async function readBack(w, d) { for (var i = 0; i < 2; i++) { await sleep(20); var b = d.querySelector('[data-cb="1"]'); if (!b) break; click(w, b); } await sleep(20); }
 function type(w, el, v) { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); }
 function change(w, el) { el.dispatchEvent(new w.Event('change', { bubbles: true })); }
 function q(d, s) { return d.querySelector(s); }
@@ -42,14 +44,14 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
 
 (async function () {
   await new Promise(function (r) { server.listen(0, '127.0.0.1', r); }); BASE = 'http://127.0.0.1:' + server.address().port + '/';
-  var base = { 'marinabays_cart_v1': CART, 'marinabays_config_v1': { tags: { ask: false } } };     // the beeper / table pop-up is tested on its own below
+  var base = { 'marinabays_cart_v1': CART, 'marinabays_config_v1': Object.assign(require('./fixtures').config(), { tags: { ask: false } }) };     // the beeper / table pop-up is tested on its own below
   var dom, c, w, d, s;
 
   // 1a. cash, exact
   dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
   ok(/Charge/.test(d.querySelector('#sheet .sh-head b').textContent) && d.getElementById('payGo'), 'charge sheet opens');
   ok(dom.errors.length === 0, 'POS page has no script errors (' + dom.errors.join('|') + ')');
-  click(w, d.getElementById('payGo')); await sleep(60);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   s = lastSale(w); ok(s && s.net === 245 && w.MBShift.cashOf(s) === 245 && !s.change, 'cash exact: sale saved, cash 245, no change');
   ok(/Sale saved/.test(d.getElementById('sheet').textContent), 'cash exact: done screen shows');
   ok(JSON.parse(w.localStorage.getItem('marinabays_cart_v1')).length === 0, 'cash exact: cart cleared');
@@ -57,11 +59,11 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
   type(w, d.getElementById('pm-cash'), '300');
   ok(d.getElementById('payChange').textContent.replace(/[^0-9.]/g, '') === '55.00' || /55/.test(d.getElementById('payChange').textContent), 'cash change: shows 55');
-  click(w, d.getElementById('payGo')); await sleep(60);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   s = lastSale(w); ok(s && s.tend === 300 && s.change === 55, 'cash change: tend 300, change 55');
   // cash short is refused
   dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
-  type(w, d.getElementById('pm-cash'), '100'); click(w, d.getElementById('payGo')); await sleep(60);
+  type(w, d.getElementById('pm-cash'), '100'); click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   ok(w.MBShift.sales().length === 0, 'cash short: no sale saved');
 
   // 2. non-cash with reference
@@ -70,7 +72,7 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   var chips = [].slice.call(d.querySelectorAll('.chip')), ew = chips.filter(function (x) { return x.getAttribute('data-meth') !== 'cash'; })[0];
   click(w, ew); await sleep(10);
   ok(!d.getElementById('pm-cash') && !d.getElementById('prw-ewallet').hidden, 'non-cash: cash box gone, reference field shown');
-  type(w, d.getElementById('pr-ewallet'), 'REF123'); click(w, d.getElementById('payGo')); await sleep(60);
+  type(w, d.getElementById('pr-ewallet'), 'REF123'); click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   s = lastSale(w); ok(s && s.pays && s.pays[0].ref === 'REF123' && s.pays[0].amt === 245 && w.MBShift.cashOf(s) === 0, 'non-cash: saved with ref REF123, amount 245, no cash');
   ok(w.localStorage.getItem('marinabays_lastpay_v1') === 'ewallet', 'non-cash: method remembered');
 
@@ -87,27 +89,27 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   click(w, q(d, 'button[data-split="1"]')); await sleep(10);
   type(w, d.getElementById('pm-ewallet'), '100'); type(w, d.getElementById('pm-cash'), '200');
   ok(!d.getElementById('prw-ewallet').hidden, 'split: reference shows once e-wallet has an amount');
-  type(w, d.getElementById('pr-ewallet'), 'S1'); click(w, d.getElementById('payGo')); await sleep(60);
+  type(w, d.getElementById('pr-ewallet'), 'S1'); click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   s = lastSale(w); ok(s && s.net === 245 && s.pays && s.pays[0].amt === 100 && s.tend === 200 && s.change === 55, 'split: e-wallet 100 + cash 200 for 145 due, change 55');
   // split, cash left blank covers the rest
   dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
-  click(w, q(d, 'button[data-split="1"]')); type(w, d.getElementById('pm-ewallet'), '100'); click(w, d.getElementById('payGo')); await sleep(60);
+  click(w, q(d, 'button[data-split="1"]')); type(w, d.getElementById('pm-ewallet'), '100'); click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   s = lastSale(w); ok(s && w.MBShift.cashOf(s) === 145 && s.pays[0].amt === 100, 'split: blank cash covers the rest (145)');
   // split, non-cash over the total is refused
   dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
-  click(w, q(d, 'button[data-split="1"]')); type(w, d.getElementById('pm-ewallet'), '300'); click(w, d.getElementById('payGo')); await sleep(60);
+  click(w, q(d, 'button[data-split="1"]')); type(w, d.getElementById('pm-ewallet'), '300'); click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   ok(w.MBShift.sales().length === 0, 'split: non-cash over the total is refused');
 
   // 4. PWD / Senior
   dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
   var pwd = q(d, 'input[data-dp="pwd"]'); pwd.checked = true; change(w, pwd); await sleep(10);
   ok(d.getElementById('payGo').disabled && !d.getElementById('idErr').hidden, 'PWD without name/ID: Charge disabled and inline error shown');
-  click(w, d.getElementById('payGo')); await sleep(30);
+  click(w, d.getElementById('payGo')); await sleep(30); await readBack(w, d);
   ok(w.MBShift.sales().length === 0, 'PWD without name/ID: clicking does not save a sale');
   type(w, q(d, 'input[data-idn="pwd"]'), 'Juan'); ok(d.getElementById('payGo').disabled, 'PWD with name only: still disabled');
   type(w, q(d, 'input[data-idi="pwd"]'), 'ID-9'); ok(!d.getElementById('payGo').disabled && d.getElementById('idErr').hidden, 'PWD with name and ID: Charge enabled, error gone');
   ok(/49/.test(d.getElementById('payDiscAmt').textContent), 'PWD 20% of 245 = 49 shown');
-  type(w, d.getElementById('pm-cash'), '200'); click(w, d.getElementById('payGo')); await sleep(60);
+  type(w, d.getElementById('pm-cash'), '200'); click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   s = lastSale(w); ok(s && s.disc === 49 && s.net === 196 && s.ids && s.ids[0].name === 'Juan' && s.ids[0].id === 'ID-9', 'PWD sale saved: disc 49, net 196, name and ID kept');
   // the typed name must survive a re-render (e.g. toggling Senior)
   dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
@@ -115,9 +117,9 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   var oth = q(d, 'input[data-od]'); oth.checked = true; change(w, oth); await sleep(10);
   ok(q(d, 'input[data-idn="pwd"]').value === 'Maria', 'typed PWD name survives a re-render');
   // VAT registered
-  dom = await pos(Object.assign({}, base, { 'marinabays_config_v1': { vatRegistered: true, vatPct: 12, tags: { ask: false } } })); c = await openCharge(dom); w = c.w; d = c.d;
+  dom = await pos(Object.assign({}, base, { 'marinabays_config_v1': Object.assign(require('./fixtures').config(), { vatRegistered: true, vatPct: 12, tags: { ask: false } }) })); c = await openCharge(dom); w = c.w; d = c.d;
   pwd = q(d, 'input[data-dp="pwd"]'); pwd.checked = true; change(w, pwd); type(w, q(d, 'input[data-idn="pwd"]'), 'J'); type(w, q(d, 'input[data-idi="pwd"]'), '1');
-  click(w, d.getElementById('payGo')); await sleep(60);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   s = lastSale(w); ok(s && s.vat && s.vat.exempt > 0 && s.net < 245 - 40, 'VAT-registered PWD: VAT removed first, vat block saved (net ' + (s && s.net) + ')');
 
   // 5. other discount with PIN
@@ -125,7 +127,7 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   w.MBSecurity.enabled = function () { return true; }; w.MBSecurity.verify = function (p) { return Promise.resolve(p === '1234'); };
   oth = q(d, 'input[data-od]'); oth.checked = true; change(w, oth); await sleep(10);
   type(w, d.getElementById('payDisc'), '45'); ok(/45/.test(d.getElementById('payDiscAmt').textContent), 'other discount: 45 shown');
-  click(w, d.getElementById('payGo')); await sleep(40);
+  click(w, d.getElementById('payGo')); await sleep(40); await readBack(w, d);
   ok(d.getElementById('mbgPin') && w.MBShift.sales().length === 0, 'other discount: PIN prompt opens, nothing saved yet');
   type(w, d.getElementById('mbgPin'), '0000'); click(w, d.getElementById('mbgOk')); await sleep(40);
   ok(/Wrong PIN/.test(d.getElementById('mbgErr').textContent) && w.MBShift.sales().length === 0, 'other discount: wrong PIN refused');
@@ -135,30 +137,32 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   // PIN cancelled
   dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
   w.MBSecurity.enabled = function () { return true; };
-  oth = q(d, 'input[data-od]'); oth.checked = true; change(w, oth); type(w, d.getElementById('payDisc'), '10'); click(w, d.getElementById('payGo')); await sleep(40);
+  oth = q(d, 'input[data-od]'); oth.checked = true; change(w, oth); type(w, d.getElementById('payDisc'), '10'); click(w, d.getElementById('payGo')); await sleep(40); await readBack(w, d);
   click(w, d.getElementById('mbgNo')); await sleep(40);
   ok(w.MBShift.sales().length === 0 && d.getElementById('payGo'), 'other discount: cancelling the PIN keeps the sheet open, saves nothing');
-  click(w, d.getElementById('payGo')); await sleep(40); ok(!!d.getElementById('mbgPin'), 'other discount: Charge works again after a cancelled PIN (not stuck)');
+  click(w, d.getElementById('payGo')); await sleep(40); await readBack(w, d); ok(!!d.getElementById('mbgPin'), 'other discount: Charge works again after a cancelled PIN (not stuck)');
 
-  // 6. fixing an order: old sale refunded WITH cups/lids returned, so after the shift only the new sale counts
+  // 6. fixing an order: old sale marked corrected WITH cups/lids returned, so after the shift only the new sale counts
   function barOut(w, name) { var db = JSON.parse(w.localStorage.getItem('marinabays_dailyinv_v1') || 'null'), day = db && db.days[w.MBDailyInv.today()], r = day && day.bar.rows[name]; return r ? r.u : null; }
   dom = await pos({ 'marinabays_config_v1': { tags: { ask: false } } }); w = dom.window; d = w.document;
   w.MBShift.start(100, 'Ana');
   var o2 = w.MBShift.makeSale([{ name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 1, k: 'z' }], { disc: 0, discs: [], lineDisc: [0], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 120, ref: '' }], type: 'dine', cust: '', ids: [], vat: null });
   ok(w.MBShift.addSale(o2) && barOut(w, '16oz dabba') === null, 'fix: original sale saved, nothing goes to the inventory until the shift is closed');
   click(w, d.getElementById('ordBtn')); await sleep(20); click(w, q(d, 'button[data-oid]')); await sleep(20);
-  click(w, d.getElementById('ordFix')); await sleep(60);
-  ok(!d.getElementById('mbgPin'), 'fix: no PIN set, correction opens straight away');
+  click(w, d.getElementById('ordFix')); await sleep(40);
+  ok(/No money is returned/.test(d.querySelector('.mdl').textContent), 'fix: the correction box says no money is returned');
+  click(w, d.getElementById('mdlOk')); await sleep(60);
+  ok(!d.getElementById('mbgPin'), 'fix: no PIN set, correction opens after one confirm');
   click(w, d.getElementById('openCart')); await sleep(20);
   ok(/Correcting/.test(d.getElementById('sheet').textContent), 'fix: cart says it is correcting the old order');
   ok(w.MBShift.sales().length === 1, 'fix: nothing changed until the new order is charged');
-  click(w, d.getElementById('chargeBtn')); await sleep(20); click(w, d.getElementById('payGo')); await sleep(80);
+  click(w, d.getElementById('chargeBtn')); await sleep(20); click(w, d.getElementById('payGo')); await sleep(80); await readBack(w, d);
   var all = w.MBShift.sales(), oldNow = all.filter(function (x) { return x.id === o2.id; })[0], neu = all[all.length - 1];
-  ok(all.length === 2 && oldNow.ref && neu.fix === o2.id, 'fix: old order refunded, new order saved with fix=old id');
+  ok(all.length === 2 && oldNow.cor && neu.fix === o2.id, 'fix: old order corrected, new order saved with fix=old id');
   ok(oldNow.ret === 1 && !neu.ret, 'fix: old order gave its cup and lid back, new order keeps its own');
   w.MBShift.close('Ana', 220);
   ok(barOut(w, '16oz dabba') === '1' && barOut(w, 'Flat lids') === '1', 'fix: after the shift the inventory shows 1 cup and 1 lid used (not 2, not 0)');
-  ok(w.MBShift.sales().filter(function (x) { return !x.ref; }).length === 1, 'fix: exactly one live sale remains');
+  ok(w.MBShift.sales().filter(function (x) { return !x.cor; }).length === 1, 'fix: exactly one live sale remains');
 
   // 5. speed and clarity
   dom = await pos({}); w = dom.window; d = w.document;
@@ -174,15 +178,15 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
 
   // sheet is not stuck after Close, and New order button closes
   dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
-  click(w, d.getElementById('payGo')); await sleep(60); click(w, q(d, '#sheet [data-close].primary')); await sleep(10);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d); click(w, q(d, '#sheet [data-close].primary')); await sleep(10);
   ok(!d.getElementById('shade').classList.contains('on'), 'New order closes the sheet');
   ok(d.activeElement === d.getElementById('q'), 'New order puts the cursor in the search box');
   ok(d.getElementById('openCart').disabled, 'cart bar is empty after the sale');
 
   // ---- beeper and table pop-up
-  var withTags = { 'marinabays_cart_v1': CART };
+  var withTags = { 'marinabays_cart_v1': CART, 'marinabays_config_v1': require('./fixtures').config() };
   dom = await pos(withTags); c = await openCharge(dom); w = c.w; d = c.d;
-  click(w, d.getElementById('payGo')); await sleep(60);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   ok(!!q(d, '.tgdlg') && w.MBShift.sales().length === 0, 'tags: pop-up shows before the sale is saved');
   ok(q(d, '.tgdlg').querySelectorAll('button[data-tgk="bp"]').length === 12 && q(d, '.tgdlg').querySelectorAll('button[data-tgk="tb"]').length === 12, 'tags: numbers 1 to 12 for beeper and for table');
   click(w, q(d, 'button[data-tgk="bp"][data-tgn="5"]')); click(w, q(d, 'button[data-tgk="tb"][data-tgn="3"]')); await sleep(10);
@@ -194,19 +198,19 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   ok(/Beeper 7 +Table 3/.test(rp), 'tags: beeper and table print on the receipt');
 
   dom = await pos(withTags); c = await openCharge(dom); w = c.w; d = c.d;
-  click(w, d.getElementById('payGo')); await sleep(60); click(w, q(d, '.tgdlg [data-tgskip].secondary')); await sleep(60);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d); click(w, q(d, '.tgdlg [data-tgskip].secondary')); await sleep(60);
   s = lastSale(w); ok(s && !s.bp && !s.tb, 'tags: Skip saves the sale with no numbers');
 
   dom = await pos(withTags); c = await openCharge(dom); w = c.w; d = c.d;
-  click(w, d.getElementById('payGo')); await sleep(60); click(w, q(d, '.tgdlg [data-tgskip].icon-btn')); await sleep(60);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d); click(w, q(d, '.tgdlg [data-tgskip].icon-btn')); await sleep(60);
   s = lastSale(w); ok(s && !s.bp && !s.tb, 'tags: the X also carries on with no numbers');
 
   dom = await pos(withTags); c = await openCharge(dom); w = c.w; d = c.d;
-  click(w, d.getElementById('payGo')); await sleep(60); click(w, q(d, '[data-tgback]')); await sleep(60);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d); click(w, q(d, '[data-tgback]')); await sleep(60);
   ok(!q(d, '.tgdlg') && w.MBShift.sales().length === 0 && !!d.getElementById('payGo'), 'tags: Back returns to Charge and nothing is saved');
 
   dom = await pos({ 'marinabays_cart_v1': CART, 'marinabays_config_v1': { tags: { ask: true, beeper: [2, 9], table: [] } } }); c = await openCharge(dom); w = c.w; d = c.d;
-  click(w, d.getElementById('payGo')); await sleep(60);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   ok(q(d, '.tgdlg').querySelectorAll('button[data-tgk="bp"]').length === 2 && !q(d, '.tgdlg').querySelectorAll('button[data-tgk="tb"]').length, 'tags: only the numbers set in Settings show, an empty list is left out');
   click(w, q(d, '[data-tgskip].secondary')); await sleep(40);
 
@@ -217,7 +221,7 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   ok(/E-wallet/.test(d.getElementById('payGo').textContent) && q(d, 'button[data-own]').classList.contains('on'), "owner: button puts the order on E-wallet");
   click(w, q(d, 'button[data-own]')); await sleep(10);
   ok(/Cash/.test(d.getElementById('payGo').textContent) && !q(d, 'button[data-own]').classList.contains('on'), 'owner: tapping again goes back to cash');
-  click(w, q(d, 'button[data-own]')); await sleep(10); click(w, d.getElementById('payGo')); await sleep(60);
+  click(w, q(d, 'button[data-own]')); await sleep(10); click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   s = lastSale(w); ok(s && s.own === 1 && s.pay === 'ewallet' && s.net === 245 && s.ca === 0, "owner: sale is E-wallet and marked as the owner's");
   dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
   click(w, q(d, 'button[data-own]')); click(w, q(d, 'button[data-meth="cash"]')); await sleep(10);
@@ -230,29 +234,30 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   type(w, d.getElementById('pm-cash'), '-5'); await sleep(10);
   ok(d.getElementById('payGo').disabled, 'big money: a negative amount cannot be charged');
   type(w, d.getElementById('pm-cash'), '10000'); await sleep(10);
-  click(w, d.getElementById('payGo')); await sleep(60);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   ok(!!d.getElementById('mdlOk') && w.MBShift.sales().length === 0, 'big money: large change asks first and nothing is saved yet');
   click(w, d.getElementById('mdlNo')); await sleep(40);
   ok(w.MBShift.sales().length === 0 && !!d.getElementById('payGo'), 'big money: No keeps the Charge sheet open, nothing saved');
-  click(w, d.getElementById('payGo')); await sleep(60); click(w, d.getElementById('mdlOk')); await sleep(60);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d); click(w, d.getElementById('mdlOk')); await sleep(60);
   s = lastSale(w); ok(s && s.tend === 10000 && s.change === 9755, 'big money: Yes saves cash 10,000, change 9,755');
   var bigCart = [{ name: 'Catering', opt: '', price: 25000, addons: [], note: '', qty: 2, k: 'big' }];
   dom = await pos({ 'marinabays_cart_v1': bigCart, 'marinabays_config_v1': { tags: { ask: false } } }); c = await openCharge(dom); w = c.w; d = c.d;
-  click(w, d.getElementById('payGo')); await sleep(60);
+  click(w, d.getElementById('payGo')); await sleep(60); await readBack(w, d);
   ok(!!d.getElementById('mdlOk') && /50,000/.test(d.querySelector('.mdl').textContent), 'big money: a 50,000 order asks before it is saved');
   click(w, d.getElementById('mdlOk')); await sleep(60);
   s = lastSale(w); ok(s && s.net === 50000 && s.change === 0, 'big money: confirmed 50,000 order saved exactly');
 
-  // ---- food and drinks apart
-  dom = await pos(base); w = dom.window; d = w.document; w.MBShift.start(100, 'Ana');
+  // ---- food and drinks apart: the lines carry their category (cg), as a sale does, so the order and the receipt show a heading for each
+  var FD = [{ name: 'Mocha', opt: 'Regular', price: 5, addons: [], note: '', qty: 1, k: 'k2', cg: 'Food' }, { name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 2, k: 'k1', cg: 'Drinks' }];
+  dom = await pos({ 'marinabays_cart_v1': FD, 'marinabays_config_v1': base['marinabays_config_v1'] }); w = dom.window; d = w.document; w.MBShift.start(100, 'Ana');
   click(w, d.getElementById('openCart')); await sleep(20);
-  ok(/Food/.test(d.getElementById('sheet').textContent) && /Drinks/.test(d.getElementById('sheet').textContent) && d.getElementById('sheet').textContent.indexOf('Food') < d.getElementById('sheet').textContent.indexOf('Drinks'), 'food and drinks: order shows Food, then Drinks');
+  ok(/Food/.test(d.getElementById('sheet').textContent) && /Drinks/.test(d.getElementById('sheet').textContent) && d.getElementById('sheet').textContent.indexOf('Food') < d.getElementById('sheet').textContent.indexOf('Drinks'), 'food and drinks: order shows Food, then Drinks (the order they were sold in)');
   var cp = w.MBShift.splitLines(CART);
   ok(cp.food.length === 1 && cp.food[0].name === 'Mocha' && cp.drinks.length === 1 && cp.drinks[0].name === 'Latte', 'food and drinks: a cup size means a drink, the rest is food');
-  var rt = w.MBPrinter.preview(function (p) { w.MBShift.orderReceipt(p, CART, { type: 'dine', q: 1, cust: '' }); }, 58).split('\n');
+  var rt = w.MBPrinter.preview(function (p) { w.MBShift.orderReceipt(p, FD, { type: 'dine', q: 1, cust: '' }); }, 58).split('\n');
   var fi = rt.indexOf('FOOD'), di = rt.indexOf('DRINKS');
   ok(fi > -1 && di > fi && /^-+$/.test(rt[di - 1]), 'food and drinks: receipt has FOOD, a dashed line, then DRINKS');
-  var only = w.MBPrinter.preview(function (p) { w.MBShift.orderReceipt(p, [CART[0]], { type: 'dine', q: 1, cust: '' }); }, 58);
+  var only = w.MBPrinter.preview(function (p) { w.MBShift.orderReceipt(p, [FD[1]], { type: 'dine', q: 1, cust: '' }); }, 58);
   ok(!/FOOD|DRINKS/.test(only), 'food and drinks: no headings when the order has only one kind');
 
   server.close(); console.log(fail ? fail + ' failed' : 'all ' + pass + ' passed'); process.exit(fail ? 1 : 0);

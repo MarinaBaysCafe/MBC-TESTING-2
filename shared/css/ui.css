@@ -1,0 +1,115 @@
+/* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved.
+   One look for every page. Loaded last (after app.css, wide.css and brand.css), so it settles what the others leave different.
+   The rules in short:
+   - Brand serif is for the name in the header only. Headings, tiles and numbers are the plain system font.
+   - Two heading levels: a small capital label for a group of things (.sect, h2.sec), and a bold title for a block (h3, .exp-h, .day-h).
+   - Cards, rows, fields and sheets share the same corner radius, border and spacing (tokens below).
+   - Everything you tap is a button with the same press and hover state. No underlined link text.
+   - Wide screens get the same hover feedback; phones keep the layout in each page. */
+:root {
+  --r-sm: 8px; --r: 12px; --r-lg: 16px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
+  --line-2: #c5d0d0;
+  --shadow-1: 0 1px 2px rgba(13, 58, 78, .06), 0 1px 3px rgba(13, 58, 78, .05);
+  --hover: #f4f8f7;
+  --press: #e8f0f1;
+}
+
+/* ---- type ---- */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.sect, h2.sec {
+  font-family: inherit; font-size: 12.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+}
+.sect { padding: 20px 16px 8px; }
+h2.sec { margin: 26px 16px 10px; }
+.exp-h, .day-h, .box h3, .set-card h3, .sh-head b, .editbar b {
+  font-family: inherit; font-size: 16px; font-weight: 700; color: var(--harbor); letter-spacing: 0;
+}
+.monthbar h2 { font-family: inherit; font-size: 18px; font-weight: 700; color: var(--harbor); }
+.st b, .big, .card b, .tile b, .links a b, .shiftcard b { font-family: inherit; font-variant-numeric: tabular-nums; }
+.st b { font-size: 22px; font-weight: 700; }
+.bigbtn { font-family: inherit; font-size: 17px; font-weight: 700; letter-spacing: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.sub-note, .help, .note { line-height: 1.45; }
+
+/* ---- header: logo, name, page, and at most two buttons ---- */
+.top { gap: 12px; }
+.top > div:not(.apps) { min-width: 0; }
+.top b, .top span.sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apps { flex: none; align-items: center; }
+.apps a { font-size: 14px; font-weight: 600; transition: background .12s; }
+.top a.logo { display: inline-flex; border-radius: 50%; }
+
+/* ---- page frame: content never hides behind the header wave; same breathing room everywhere ---- */
+main { padding-top: 2px; }
+.empty { padding: 28px 16px; text-align: center; color: var(--muted); font-size: 14px; }
+.prow .empty, .grp .empty { text-align: left; }
+
+/* ---- cards ---- */
+.set-card, .box, .tile, .st, .shiftcard, .state { border: 1px solid var(--line); border-radius: var(--r); background: #fff; }
+.set-card { margin: 12px 16px; overflow: hidden; box-shadow: var(--shadow-1); }
+.set-card h3 { padding: 14px 16px 4px; margin: 0; }
+.st { background: var(--soft); }
+.state { background: var(--soft); }
+
+/* ---- fields ---- */
+.field, .filters input[type=search], .fgrid select, .fgrid input[type=date], .searchbar input, .note-in, .catsel {
+  min-height: 44px; font: inherit; font-size: 16px;
+}
+.filters input[type=search], .fgrid select, .fgrid input[type=date] { border: 1.5px solid var(--line-2); border-radius: 10px; background: #fff; }
+.field:focus, .filters input:focus, .fgrid select:focus, .fgrid input:focus { outline: none; border-color: var(--tide); box-shadow: 0 0 0 3px rgba(42, 127, 148, .16); }
+::placeholder { color: #8a9a9f; }
+
+/* ---- chips wrap instead of hiding what is off to the side (the POS keeps its single scrolling row) ---- */
+body:not(.pg-pos) .chips { flex-wrap: wrap; overflow-x: visible; }
+
+/* ---- lists ---- */
+.prow, .entry, .rrow, .tile, .links a { transition: background .12s, border-color .12s; }
+
+/* ---- sheets and pop-ups ---- */
+.sheet { border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: 0 -12px 40px -16px rgba(13, 58, 78, .45); }
+.sh-head { border-bottom: 1px solid var(--line); }
+.sh-foot { border-top: 1px solid var(--line); }
+
+/* ---- tab bar: one look ---- */
+.tabs { background: #fff; border-top: 1px solid var(--line); }
+.tab { font-size: 14px; letter-spacing: .005em; transition: color .12s, background .12s; }
+.tab.on { color: var(--harbor); font-weight: 700; border-top-color: var(--brass); }
+
+/* ---- Home: the Manage and Settings lists are a clean stack of cards on a phone ---- */
+@media (max-width: 767px) {
+  body.pg-home .links { padding: 0 16px; display: grid; gap: 8px; }
+  body.pg-home .links a, body.pg-home .links a:last-child { border: 1px solid var(--line); border-radius: var(--r); background: #fff; }
+  body.pg-home h2.sec { margin-left: 16px; margin-right: 16px; }
+}
+body.pg-home .tile b { font-size: 15px; font-weight: 700; }
+body.pg-home .links a b { font-size: 15px; font-weight: 700; }
+
+/* ---- hover (mouse and trackpad only, so a tapped phone never stays highlighted) ---- */
+@media (hover: hover) {
+  .prow:hover, .entry:hover, .rrow:hover { background: var(--hover); }
+  .tile:hover, body.pg-home .links a:hover { background: var(--hover); border-color: var(--line-2); }
+  .btn:hover, .secondary:hover, .text-btn:hover, .shiftcard a:hover { background: var(--press); }
+  .apps a:hover { background: rgba(255, 255, 255, .18); }
+  .tab:hover:not(.on) { background: var(--hover); color: var(--ink); }
+  .chip:hover:not(.on) { border-color: var(--harbor); }
+  .primary:hover, .add-btn:hover, .bigbtn:hover { filter: brightness(1.12); }
+}
+
+/* ---- wide screens: the same panel, the same wave, the same spacing ---- */
+@media (min-width: 768px) {
+  .sect { padding-left: 20px; padding-right: 20px; }
+  .set-card { margin-left: 20px; margin-right: 20px; }
+}
+
+/* ---- respect people who ask for less motion ---- */
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: .01ms !important; } }
+
+/* ---- chips: one look (the Analytics date chips used to be their own copy) ---- */
+.chip, .chips2 button {
+  flex: none; border: 1.5px solid var(--line-2); background: #fff; color: var(--ink); border-radius: 999px; font: inherit; font-size: 14px;
+  padding: 6px 14px; min-height: 40px; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s;
+}
+.chip.on, .chips2 button.on { background: var(--harbor); border-color: var(--harbor); color: #fff; font-weight: 650; }
+.chips2 { flex-wrap: wrap; overflow-x: visible; gap: 8px; }
+body.pg-pos .chip { min-height: 36px; }

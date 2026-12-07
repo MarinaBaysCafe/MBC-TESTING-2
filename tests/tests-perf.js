@@ -8,7 +8,7 @@ var K = require('./jsdom-kit'), ok = K.ok;
   for (i = 0; i < N; i++) {
     sales.push({ id: 'sale-' + i, type: 'dine', emp: 'Ana', pos: 'POS 1', rno: '#1-' + (i + 1), t: now - (N - i) * (25 * day / N), shift: 1 + Math.floor(i / 240), n: (i % 240) + 1, q: (i % 240) + 1,
       lines: [{ name: 'Latte', opt: '16 oz iced', price: 120.55, addons: [{ n: 'Pearls', p: 20 }], note: '', qty: 3, cup: '16oz dabba', lid: 'Flat lids', cat: 'captains-brew', itemId: 'flagship', optIdx: 0 }],
-      gross: 421.65, disc: 0, net: 421.65, pay: 'cash', ca: 421.65, pays: [], discs: [], tend: 500, change: 78.35, ref: 0 });
+      gross: 421.65, disc: 0, net: 421.65, pay: 'cash', ca: 421.65, pays: [], discs: [], tend: 500, change: 78.35, cor: 0 });
   }
   var hist = [], cnt = Math.ceil(N / 240);
   for (i = 1; i <= cnt; i++) hist.push({ no: i, openedAt: now - (cnt - i + 1) * day, closedAt: now - (cnt - i) * day, start: 1000, actual: 5000, net: 100000, openedBy: 'Ana', pos: 'POS 1', id: 'sh' + i });
@@ -26,6 +26,8 @@ var K = require('./jsdom-kit'), ok = K.ok;
   // a new sale, through the real screens
   K.click(w, d.getElementById('openCart')); await K.sleep(20); K.click(w, d.getElementById('chargeBtn')); await K.sleep(20);
   t0 = w.performance.now(); K.click(w, d.getElementById('payGo')); await K.sleep(60); var tSale = w.performance.now() - t0 - 60;
+  for (var rb = 0; rb < 2; rb++) { await K.sleep(20); var cb = d.querySelector('[data-cb="1"]'); if (!cb) break; K.click(w, cb); }   // Charge: read-back and payment pop-ups
+  await K.sleep(40);
   var last = S.sales()[S.sales().length - 1];
   ok(S.sales().length === N + 1 && last.net === 240 && /Sale saved/.test(d.getElementById('sheet').textContent), 'busy shop: new sale saved with ' + N + ' orders already stored');
   ok(tSale < 600, 'busy shop: the sale took about ' + Math.max(0, Math.round(tSale)) + ' ms to save (under 600)');

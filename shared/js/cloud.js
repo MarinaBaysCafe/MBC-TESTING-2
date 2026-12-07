@@ -109,11 +109,14 @@
         (o.items || []).forEach(function (i) { m['item:' + i.id] = S(i); });
         (o.addonGroups || []).forEach(function (g) { m['grp:' + g.id] = S(g); });
         m.ord = S({ cats: ids(o.categories), items: ids(o.items), grps: ids(o.addonGroups) });
+        // the categories of items (Drinks, Food...) in their order. Only a list that was set is sent: a phone that never set one has nothing
+        // to say, so the list of the phone that did reaches it (an empty default must not win over a real list)
+        if (Array.isArray(o.groups) && o.groups.length) m.groups = S(o.groups);
         return m;
       },
       from: function (m) {
         var od = ord(m);
-        return { categories: ordered(collect(m, 'cat:'), od.cats), items: ordered(collect(m, 'item:'), od.items), addonGroups: ordered(collect(m, 'grp:'), od.grps) };
+        return { categories: ordered(collect(m, 'cat:'), od.cats), items: ordered(collect(m, 'item:'), od.items), addonGroups: ordered(collect(m, 'grp:'), od.grps), groups: jparse(m.groups) || [] };
       }
     },
     inventory: {
@@ -225,6 +228,20 @@
         return { v: 2, sheets: sheets, days: days, settings: (ex && ex.settings) || { theme: 'auto' } };   // the theme stays on each phone
       }
     },
+    // Items marked out of stock. Its own list because cashiers may write it and may not write the menu (see firestore.rules).
+    // One record per item, { o: 1|0, t: time }. The newest record wins.
+    avail: {
+      key: 'marinabays_avail_v1', coll: 'sync_avail',
+      to: function (o) { var m = {}; Object.keys(o || {}).forEach(function (id) { if (o[id] && typeof o[id] === 'object') m['i:' + id] = S(o[id]); }); return m; },
+      from: function (m) { return collect(m, 'i:'); }
+    },
+    // Kitchen tickets (the food of each order, for the kitchen screen). One record per ticket, so a ticket changed on one phone
+    // does not overwrite the others. The newest save wins for a ticket that two phones change at the same time.
+    kitchen: {
+      key: 'marinabays_kitchen_v1', coll: 'sync_kitchen',
+      to: function (o) { var m = {}; (o.tickets || []).forEach(function (t) { if (t && t.id) m['tk:' + t.id] = S(t); }); return m; },
+      from: function (m) { var list = Object.values(collect(m, 'tk:')); list.sort(function (a, b) { return (a.t || 0) - (b.t || 0); }); return { tickets: list }; }
+    },
     expenses: {
       key: 'marinabays_expenses_v1', coll: 'sync_expenses',
       to: function (o) {
@@ -290,7 +307,8 @@
     Object.keys(sh).forEach(function (id) { if (!sh[id].d && !(id in lm)) out.push({ id: id, v: '', d: 1 }); });
     return out;
   }
-  function pendingCounts() { var o = {}; NAMES.forEach(function (n) { o[n] = dm(n).init ? diff(n).length : 0; }); return o; }
+  // how many records wait to upload, per list. Pass a list of names to look at only those (the full check reads every list)
+  function pendingCounts(only) { var o = {}; (Array.isArray(only) ? only.filter(function (n) { return NAMES.indexOf(n) > -1; }) : NAMES).forEach(function (n) { o[n] = dm(n).init ? diff(n).length : 0; }); return o; }
 
   /* ---------- status ---------- */
   var st = { state: cfg ? 'idle' : 'off', msg: '', last: meta.last || 0, user: null };
@@ -340,6 +358,17 @@
         }
       },
       signOut: function () { return FB.au.signOut(FB.auth); },
+      // Who is this account? The staff list says manager or cashier. An account with no line there is either an owner (owners can
+      // list the staff) or somebody who is not staff. Returns null when it cannot tell (offline), so the saved role is kept.
+      getRole: async function (email) {
+        var F = FB.fs, id = String(email || '').toLowerCase();
+        try {
+          var s = await F.getDoc(F.doc(FB.db, 'staff', id));
+          if (s.exists()) { var r = s.data() && s.data().role; return (r === 'manager' || r === 'cashier') ? r : 'none'; }
+          try { await F.getDocs(F.query(F.collection(FB.db, 'staff'), F.limit(1))); return 'owner'; }
+          catch (e2) { return /permission-denied/.test((e2 && e2.code) || '') ? 'none' : null; }
+        } catch (e) { return /permission-denied/.test((e && e.code) || '') ? 'none' : null; }
+      },
       setMany: function (coll, docs) {
         var F = FB.fs, chunks = [], i;
         for (i = 0; i < docs.length; i += 400) chunks.push(docs.slice(i, i + 400));
@@ -405,8 +434,11 @@
     if (sh && sh.h === H(r.v || '') && !!sh.d === !!r.d) return 'same';
     var lv = lm[r.id];
     if (r.d ? lv === undefined : lv === r.v) return 'adopt';
-    var base = sh && !sh.d ? sh.v : undefined;
-    return lv !== base ? 'localwins' : 'fresh';
+    // Did this phone change the record since it last synced? A merged list keeps the text it synced (sh.v). The other lists keep only a
+    // fingerprint (sh.h), so compare that. Without this, a phone that never touched a record counted as having changed it, ignored what
+    // the other phone saved, and uploaded its old copy over it (a menu, settings or out of stock change never reached the other phones).
+    var unchanged = (!sh || sh.d) ? lv === undefined : (sh.v !== undefined ? lv === sh.v : (lv !== undefined && H(lv) === sh.h));
+    return unchanged ? 'fresh' : 'localwins';
   }
   function applyRecs(n, recs) {
     var d = dm(n), m = localMap(n) || {}, nr = [];
@@ -533,6 +565,12 @@
   }
   function end() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; }
 
+  // Look up this account's role and hand it to roles.js. A failed or offline lookup keeps the role saved on the phone.
+  function findRole(email) {
+    if (!backend.getRole || !window.MBRole) return;
+    backend.getRole(email).then(function (r) { if (r) window.MBRole.set(email, r); }, function () {});
+  }
+
   async function start() {
     if (!cfg) { setStatus('off', 'Firebase is not set up.'); return; }
     if (started) return;
@@ -541,7 +579,7 @@
       await backend.init(cfg);
       backend.onAuth(function (u) {
         user = u; st.user = u ? u.email : null;
-        if (u) begin(); else { end(); setStatus('signedout'); }
+        if (u) { begin(); findRole(u.email); } else { end(); setStatus('signedout'); }
       });
     } catch (e) { started = false; setStatus('offline', friendly(e)); }
   }
@@ -576,6 +614,8 @@
     onStatus: function (f) { listeners.push(f); },
     names: NAMES.slice(),
     pending: pendingCounts,
+    // true once this phone has read the list from the cloud at least once (before that, pending() is not meaningful)
+    ready: function (n) { return !!(meta.ds[n] && meta.ds[n].init); },
     publishMenu: async function (json) {
       if (!user) throw new Error('Sign in on the Sync page first.');
       if (!backend || !backend.publishMenu) throw new Error('Publishing is not available here.');

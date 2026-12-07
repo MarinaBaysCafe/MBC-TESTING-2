@@ -1,18 +1,58 @@
-// Marina Bay's Cafe: Firestore rules. Paste into Firebase console > Firestore > Rules, put your own emails in staff(), then Publish.
+// Marina Bay's Cafe: Firestore rules with roles (owner, manager, cashier).
+// How to use: paste into Firebase console > Firestore > Rules, put the owner email(s) in owners(), then Publish.
 // Test in the Rules Playground first. A wrong rule locks the cafe out. Changes apply right away.
+//
+// Who can do what:
+//   owner    The Google accounts listed in owners(). They always work, even if the staff list is empty, so nobody can lock the cafe out.
+//            Owners can add and remove staff and can do everything a manager can.
+//   manager  Can read and write all cafe data, edit the menu, settings and recipes, and publish the public menu.
+//   cashier  Can read all cafe data and write the daily work only: sales, shifts, money counts, daily stock, stock log, inventory
+//            expenses, which items are out of stock, and the kitchen tickets (sync_kitchen, written by the POS and the kitchen screen). A cashier cannot change the menu, settings or recipes, and cannot publish the public menu.
+//
+// How to add staff (owner only): Firebase console > Firestore > Data > start collection "staff". The document ID is the person's
+// Google email in lowercase, for example  anna@gmail.com . Add a field  role  (string) with the value  manager  or  cashier .
+// To remove a person, delete that document. Their phone stops syncing at once. The app on their phone keeps its own saved data.
+//
+// What these rules cannot do: each record is saved as one text field (v), so the rules cannot see inside an order. They cannot tell a
+// correction from a normal edit. Corrections, deletes and manual discounts are protected on the device by the Manager PIN
+// (Security app). A record is never deleted from the cloud; a deleted record is only marked (d = 1).
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Only these Google accounts (verified emails) may use the cafe data. Replace the examples.
-    function staff() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email in ['owner@gmail.com', 'staff1@gmail.com'];
+    // Owners. Replace the example with the real email(s), in lowercase.
+    function owners() {
+      return ['owner@gmail.com'];
     }
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function email() {
+      return request.auth.token.email;
+    }
+    function staffPath() {
+      return /databases/$(database)/documents/staff/$(request.auth.token.email);
+    }
+    function isOwner() {
+      return signedIn() && email() in owners();
+    }
+    function isManager() {
+      return isOwner() || (signedIn() && exists(staffPath()) && get(staffPath()).data.role == 'manager');
+    }
+    function isCashier() {
+      return signedIn() && exists(staffPath()) && get(staffPath()).data.role == 'cashier';
+    }
+    function isStaff() {
+      return isManager() || isCashier();
+    }
+
+    // All synced lists, and the ones a cashier may write (the rest are manager only).
     function names() {
       return ['sync_menu', 'sync_inventory', 'sync_recipes', 'sync_counter', 'sync_sales',
-              'sync_shifts', 'sync_config', 'sync_invlog', 'sync_dailyinv', 'sync_expenses'];
+              'sync_shifts', 'sync_config', 'sync_invlog', 'sync_dailyinv', 'sync_expenses', 'sync_avail', 'sync_kitchen'];
+    }
+    function cashierWrites() {
+      return ['sync_sales', 'sync_shifts', 'sync_counter', 'sync_dailyinv', 'sync_invlog', 'sync_inventory', 'sync_expenses', 'sync_avail', 'sync_kitchen'];
     }
     function validDoc() {
       let d = request.resource.data;
@@ -25,17 +65,28 @@ service cloud.firestore {
 
     // The synced cafe data. Records are never deleted from the cloud; a deleted record is marked (d = 1).
     match /{coll}/{id} {
-      allow read: if staff() && coll in names();
-      allow create, update: if staff() && coll in names() && validDoc();
+      allow read: if isStaff() && coll in names();
+      allow create, update: if coll in names() && validDoc()
+        && (isManager() || (isCashier() && coll in cashierWrites()));
       allow delete: if false;
     }
 
-    // The public menu: ONE small document that anyone with the QR code can read, and only staff can write.
+    // The staff list. A person can read only their own line. Only owners add, change or remove staff.
+    match /staff/{person} {
+      allow get: if signedIn() && (email() == person || isManager());
+      allow list: if isManager();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['role', 'name'])
+        && request.resource.data.role in ['manager', 'cashier'];
+      allow delete: if isOwner();
+    }
+
+    // The public menu: ONE small document that anyone with the QR code can read. Only managers can write it.
     // Nobody can list the collection. It holds no costs, recipes, stock, sales or staff data (see menu-snapshot.js).
     match /public_menu/{id} {
       allow get: if id == 'current';
       allow list: if false;
-      allow create, update: if staff() && id == 'current'
+      allow create, update: if isManager() && id == 'current'
         && request.resource.data.keys().hasOnly(['json', 'by', 't'])
         && request.resource.data.json is string && request.resource.data.json.size() < 250000
         && request.resource.data.by == request.auth.token.email

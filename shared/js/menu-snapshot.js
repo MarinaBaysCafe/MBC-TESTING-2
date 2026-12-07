@@ -16,7 +16,7 @@
         if (it.cat !== c.id) return;
         if (it.check) { skipped++; return; }                       // the price still needs checking: not shown to customers
         var o = (it.options || []).map(function (x) { return { l: str(x.label === 'Regular' ? '' : x.label, 30), p: price(x.price) }; }).filter(function (x) { return x.p !== null; });
-        list.push({ id: str(it.id, 40), n: str(it.name, 60), d: str(it.desc, 120), b: it.best ? 1 : 0, s: it.soldOut ? 1 : 0, o: o });
+        list.push({ id: str(it.id, 40), n: str(it.name, 60), d: str(it.desc, 120), b: it.best ? 1 : 0, s: (typeof MBData !== 'undefined' && MBData.isOut ? MBData.isOut(it) : it.soldOut) ? 1 : 0, o: o });
       });
       if (!list.length) return;
       inc[c.id] = 1;

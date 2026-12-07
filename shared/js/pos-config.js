@@ -11,17 +11,13 @@
   }
   function defaults() {
     return {
-      tags: { ask: true, beeper: range(12), table: range(12) },     // the beeper and table pop-up when charging
+      tags: { ask: true, beeper: [], table: [] },     // the beeper and table pop-up when charging
       autoPrint: true,
       vatRegistered: false,     // VAT-registered: PWD and Senior discounts come off the VAT-free price, and sale receipts show a VAT line
       vatPct: 12,
-      methods: [{ id: 'cash', name: 'Cash', cash: true }, { id: 'ewallet', name: 'E-wallet', cash: false }],
-      discounts: [
-        { id: 'pwd', name: 'PWD', pct: 20 },
-        { id: 'senior', name: 'Senior Citizen', pct: 20 },
-        { id: 'employee', name: 'Employee', pct: 10 }
-      ],
-      units: ['pcs', 'box', 'pack', 'bottle'],
+      methods: [{ id: 'cash', name: 'Cash', cash: true }],
+      discounts: [],
+      units: [],
       discRules: { stack: false, limitPct: 0 }   // stack: several discounts may be added up. limitPct: a manual discount above this percent needs the PIN (0 = always)
     };
   }

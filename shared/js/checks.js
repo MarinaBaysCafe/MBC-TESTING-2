@@ -73,11 +73,11 @@
       detail: 'Sales made when no shift was open. They are in the daily totals but not in any shift report.',
       choices: [{ label: 'Delete ' + (noShift.length === 1 ? 'it' : 'them'), danger: 1, run: function () { noShift.forEach(function (s) { sales.splice(sales.indexOf(s), 1); }); S.saveSales(); } }, { label: 'Keep', keep: true }] });
     sales.forEach(function (s) {
-      if (!s.ref && (s.net <= 0 || !s.lines || !s.lines.length)) add({ id: 'zero-' + s.id, title: 'Order ' + s.n + ' on ' + dayName(S.phDate(s.t)) + ' is ' + N(s.net),
+      if (!s.cor && (s.net <= 0 || !s.lines || !s.lines.length)) add({ id: 'zero-' + s.id, title: 'Order ' + s.n + ' on ' + dayName(S.phDate(s.t)) + ' is ' + N(s.net),
         detail: 'An order with no items or no amount.',
         choices: [{ label: 'Delete order', danger: 1, run: function () { sales.splice(sales.indexOf(s), 1); S.saveSales(); } }, { label: 'Keep', keep: true }] });
       var ca = S.cashOf(s);
-      if (!s.ref && ca > 0 && s.tend + 0.005 < ca) add({ id: 'tend-' + s.id, title: 'Order ' + s.n + ' on ' + dayName(S.phDate(s.t)) + ': cash received is less than the bill',
+      if (!s.cor && ca > 0 && s.tend + 0.005 < ca) add({ id: 'tend-' + s.id, title: 'Order ' + s.n + ' on ' + dayName(S.phDate(s.t)) + ': cash received is less than the bill',
         detail: 'Cash received ' + N(s.tend) + ' but the cash part of the bill is ' + N(ca) + '.',
         choices: [{ label: 'Set cash received to ' + N(ca), run: function () { s.tend = ca; s.change = 0; S.saveSales(); } }, { label: 'Keep', keep: true }] });
     });
