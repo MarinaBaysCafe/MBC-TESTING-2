@@ -60,9 +60,24 @@
     (cats || []).forEach(function (c) { add(c.group); });
     return out;
   }
+  /* What each category is for. groupInfo is kept by lower case category name: { kind: 'food' | 'drink' | 'other', kitchen: true or false }.
+     kind drink = cups, sizes and lids. kind food = a plate. kitchen = the lines go to the kitchen screen (food by default).
+     A menu made before this has no info: Drinks is drink, Food is food and goes to the kitchen, anything else is other. Nothing is written until the menu is saved. */
+  var KINDS = ['food', 'drink', 'other'];
+  function guessKind(name) { return /drink/i.test(name || '') ? 'drink' : /^\s*food\s*$/i.test(name || '') ? 'food' : 'other'; }
+  function normInfo(m) {
+    var out = {}, src = m.groupInfo && typeof m.groupInfo === 'object' && !Array.isArray(m.groupInfo) ? m.groupInfo : {};
+    (m.groups || []).forEach(function (n) {
+      var k = n.toLowerCase(), s = src[k], kind = s && KINDS.indexOf(s.kind) !== -1 ? s.kind : guessKind(n);
+      out[k] = { kind: kind, kitchen: s && typeof s.kitchen === 'boolean' ? s.kitchen : kind === 'food' };
+    });
+    return out;
+  }
   function normMenu(m) {
     m.addonGroups = m.addonGroups || [];
     m.groups = mergeGroups(m.groups, m.categories);
+    m.groupInfo = normInfo(m);
+    m.addonGroups.forEach(function (g) { if (g.dest !== 'kitchen' && g.dest !== 'bar') g.dest = 'auto'; });
     m.categories.forEach(function (c) {
       if (!Array.isArray(c.optionGroups)) c.optionGroups = [];
       c.optionGroups.forEach(function (g) { if (!g.id) g.id = uid('og'); if (!Array.isArray(g.choices)) g.choices = []; if (g.req === undefined) g.req = true; });
@@ -81,6 +96,7 @@
   function writeMenu() { try { localStorage.setItem(MENU_KEY, JSON.stringify(menu)); return true; } catch (e) { return false; } }
   function saveMenu() {
     menu.groups = mergeGroups(menu.groups, menu.categories);
+    menu.groupInfo = normInfo(menu);
     var st = stored(MENU_KEY);
     if (st) { mergeById(menu.categories, st.categories); mergeById(menu.items, st.items); mergeById(menu.addonGroups, st.addonGroups); }
     dropGone(menu.categories); dropGone(menu.items); dropGone(menu.addonGroups);
@@ -93,7 +109,20 @@
   function cat(id) { return menu.categories.filter(function (c) { return c.id === id; })[0] || null; }
   function item(id) { return menu.items.filter(function (i) { return i.id === id; })[0] || null; }
   function itemsIn(catId) { return menu.items.filter(function (i) { return i.cat === catId; }); }
-  function groupNames() { menu.groups = mergeGroups(menu.groups, menu.categories); return menu.groups.slice(); }
+  function groupNames() { menu.groups = mergeGroups(menu.groups, menu.categories); menu.groupInfo = normInfo(menu); return menu.groups.slice(); }
+  function groupInfo(name) {
+    var k = String(name || '').trim().toLowerCase(), i = menu.groupInfo && menu.groupInfo[k];
+    if (i) return i;
+    var kind = guessKind(name); return { kind: kind, kitchen: kind === 'food' };
+  }
+  function setGroupInfo(name, kind, kitchen) {
+    var k = String(name || '').trim().toLowerCase(); if (!k) return;
+    if (!menu.groupInfo) menu.groupInfo = {};
+    kind = KINDS.indexOf(kind) !== -1 ? kind : 'other';
+    menu.groupInfo[k] = { kind: kind, kitchen: typeof kitchen === 'boolean' ? kitchen : kind === 'food' };
+  }
+  function dropGroupInfo(name) { if (menu.groupInfo) delete menu.groupInfo[String(name || '').trim().toLowerCase()]; }
+  function renameGroupInfo(a, b) { var i = groupInfo(a); dropGroupInfo(a); setGroupInfo(b, i.kind, i.kitchen); }
   // the choices a section asks for on every order of its items (for example Type: Hot or Iced). Only groups with a name and a choice.
   function optionGroupsFor(catId) {
     var c = cat(catId);
@@ -208,7 +237,7 @@
     uid: uid, clone: clone, markGone: markGone, mergeById: mergeById, peso: peso, pesoShort: pesoShort, esc: esc, download: download, todayPH: todayPH, toast: toast,
     getMenu: getMenu, setMenu: setMenu, saveMenu: saveMenu, resetMenu: resetMenu, defaultMenu: defaultMenu,
     cat: cat, item: item, itemsIn: itemsIn, addonsFor: addonsFor, optionGroupsFor: optionGroupsFor, priceText: priceText, plainOption: plainOption,
-    groupNames: groupNames, isOut: isOut, setOut: setOut, outCount: outCount, reloadAvail: reloadAvail, normMenu: normMenu,
+    groupNames: groupNames, groupInfo: groupInfo, setGroupInfo: setGroupInfo, dropGroupInfo: dropGroupInfo, renameGroupInfo: renameGroupInfo, isOut: isOut, setOut: setOut, outCount: outCount, reloadAvail: reloadAvail, normMenu: normMenu,
     reloadInventory: reloadInventory, getInventory: getInventory, setInventory: setInventory, saveInventory: saveInventory, resetInventory: resetInventory,
     getRecipes: getRecipes, setRecipes: setRecipes, saveRecipes: saveRecipes, recipeCost: recipeCost
   };

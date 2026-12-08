@@ -14,6 +14,7 @@ global.sessionStorage = global.localStorage; global.window = global; global.navi
 global.document = { addEventListener: function () {}, getElementById: function () { return null; }, createElement: function () { return { style: {} }; }, body: {}, readyState: 'complete' };
 function boot() {
   store = {}; delete global.MBCloud;
+  store.marinabays_menu_v1 = JSON.stringify({ groups: ['Drinks', 'Food', 'Pastries'], categories: [{ id: 'cd', name: 'Coffee', group: 'Drinks', optionGroups: [] }, { id: 'cf', name: 'Meals', group: 'Food', optionGroups: [] }, { id: 'cp', name: 'Pastry', group: 'Pastries', optionGroups: [] }], items: [], addonGroups: [] });   // food = a section in the Food group
   ['menu-default.js', 'inventory-default.js', 'app-data.js', 'daily-inv.js', 'shift-lib.js', 'kitchen.js'].forEach(function (f) { (0, eval)(read('shared/js/' + f)); });
   return global.MBShift;
 }
@@ -21,9 +22,10 @@ var S = boot(), K = global.MBKitchen;
 S.start(500, 'Ana');                                   // shift 1 of this phone (the POS needs an open shift)
 
 /* ---------- sales: the real makeSale and addSale ---------- */
-var LATTE = { name: 'Latte', opt: '16 oz', price: 120, qty: 1, addons: [] };                  // a cup size means a drink
-var MOCHA = { name: 'Mocha', opt: 'Regular', price: 100, qty: 1, addons: [], note: 'less sugar', sel: [{ g: 'Sugar', v: 'Less' }] };
-var CROISSANT = { name: 'Croissant', opt: '', price: 80, qty: 1, addons: [] };
+var LATTE = { name: 'Latte', opt: '16 oz', price: 120, qty: 1, addons: [], cat: 'cd' };           // Drinks section
+var MOCHA = { name: 'Mocha', opt: 'Regular', price: 100, qty: 1, addons: [], note: 'less sugar', sel: [{ g: 'Sugar', v: 'Less' }], cat: 'cf' };   // Food section
+var CROISSANT = { name: 'Croissant', opt: '', price: 80, qty: 1, addons: [], cat: 'cf' };
+var MUFFIN = { name: 'Muffin', opt: 'Regular', price: 70, qty: 1, addons: [], cat: 'cp' };      // Pastries section: not food
 function sell(lines, extra) {
   var s = S.makeSale(lines, { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 1000 }], type: (extra && extra.type) || 'dine', bp: (extra && extra.bp) || 0, tb: (extra && extra.tb) || 0, cust: (extra && extra.cust) || '' });
   if (extra && extra.fix) s.fix = extra.fix;
@@ -50,8 +52,10 @@ function fakePrinter() {
 var kp = fakePrinter(); S.kitchenReceipt(kp, A, 'KITCHEN COPY');
 var kt = kp.lines.join('\n');
 ok(/KITCHEN COPY/.test(kt) && /\*DINE IN/.test(kt), 'kitchen copy: the label, and DINE IN in bold');
-ok(/\*2 x Mocha|\*1 x Mocha/.test(kt) && /Less/.test(kt) && /Note: less sugar/.test(kt), 'kitchen copy: the food with its option and note');
-ok(!/Latte/.test(kt), 'kitchen copy: drinks are left out');
+var bp0 = fakePrinter(); S.saleReceipt(bp0, A, { label: 'BAR COPY' });
+eq(kt.replace('KITCHEN COPY', 'X'), bp0.lines.join('\n').replace('BAR COPY', 'X'), 'kitchen copy: exactly the bar copy, only the label is different');
+ok(/Latte/.test(kt) && /Mocha/.test(kt), 'kitchen copy: the whole order, drinks too');
+eq(S.foodLines([LATTE, MOCHA, MUFFIN, CROISSANT]).map(function (l) { return l.name; }), ['Mocha', 'Croissant'], 'food = only sections in the Food group (a Pastries section is not food)');
 var bp = fakePrinter(); S.saleReceipt(bp, A, { label: 'BAR COPY' });
 ok(bp.lines[0] === 'BAR COPY' || /BAR COPY/.test(bp.lines.slice(0, 2).join(' ')), 'bar copy: carries the BAR COPY label');
 var rp = fakePrinter(); S.saleReceipt(rp, A);
@@ -155,7 +159,7 @@ ok(/sync_kitchen/.test(namesBlock), 'rules: sync_kitchen is one of the synced li
 ok(/sync_kitchen/.test(cwBlock), 'rules: a cashier may write sync_kitchen (the POS and the kitchen screen)');
 ok(!/sync_menu/.test(cwBlock) && !/sync_recipes/.test(cwBlock), 'rules: the menu and recipes are still manager only');
 var sw = read('sw.js');
-ok(/CACHE = 'mbc-v56'/.test(sw), 'the cache version is raised (mbc-v56)');
+ok(/CACHE = 'mbc-v58'/.test(sw), 'the cache version is raised (mbc-v58)');
 ok(/'\.\/shared\/js\/kitchen\.js'/.test(sw) && /'\.\/apps\/kitchen\/'/.test(sw), 'the service worker keeps kitchen.js and the kitchen page for offline use');
 ok(/marinabays_kitchen_v1/.test(read('apps/data/index.html')), 'Data reset also clears the kitchen tickets');
 

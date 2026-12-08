@@ -165,12 +165,42 @@ test('receipt: order, then Drinks, a dashed line, Food, a dashed line, Other... 
   var sec = sellL(S, [latte(), latte({ name: 'Mocha', itemId: 'i1', k: 'k2' })]); var r2 = fakeP(); S.saleReceipt(r2, sec); yes(r2.out.indexOf('T:DRINKS') < 0, 'two sections of one category print as one');
   var ord = fakeP(); S.orderReceipt(ord, [croissant(), latte()], { type: 'dine', q: 1 }); yes(ord.out.indexOf('T:DRINKS') > -1 && ord.out.indexOf('T:FOOD') > -1, 'the printed order ticket is grouped too');
 });
-test('the Menu editor manages categories: add, rename (its sections follow), delete, reorder, and a section picks one', function () {
+test('the Menu editor goes category, section, item: a category has a kind and a kitchen switch, and renaming follows', function () {
   var h = read('apps/menu/index.html');
-  yes(/id="addGrp"/.test(h) && /data-gup=/.test(h) && /data-gdn=/.test(h) && /data-grm=/.test(h) && /class="field gname"/.test(h), 'categories list with move and remove');
-  yes(/M\.categories\.forEach\(function \(c\) \{ if \(\(c\.group \|\| ''\)\.toLowerCase\(\) === old\.toLowerCase\(\)\) c\.group = nu; \}\)/.test(h), 'renaming a category renames it on its sections');
-  yes(/<select class="field" id="cGroup">/.test(h) && /__new/.test(h), 'the section picks from the list, or makes a new one');
-  var cl = read('shared/js/cloud.js'); yes(/if \(Array\.isArray\(o\.groups\) && o\.groups\.length\) m\.groups = S\(o\.groups\)/.test(cl) && /groups: jparse\(m\.groups\)/.test(cl), 'the category list syncs with the menu');
+  yes(/id="addGrp"/.test(h) && /data-gup=/.test(h) && /data-gdn=/.test(h) && /id="gKind"/.test(h) && /id="gKitchen"/.test(h), 'categories with a kind, a kitchen switch, move up and down');
+  yes(/if \(\(c\.group \|\| ''\)\.toLowerCase\(\) === gOld\.toLowerCase\(\)\) c\.group = nu/.test(h) && /D\.renameGroupInfo\(gOld, nu\)/.test(h), 'renaming a category renames it on its sections and keeps its kind');
+  yes(/id="addCat"/.test(h) && /id="addItem"/.test(h) && /data-quick=/.test(h), 'a blank menu starts with a category, then sections, then items');
+  yes(/class="lidsel o-lid"/.test(h) && /id="aDest"/.test(h), 'each drink size picks a lid, an add-on group picks bar or kitchen');
+  var cl = read('shared/js/cloud.js'); yes(/if \(Array\.isArray\(o\.groups\) && o\.groups\.length\) m\.groups = S\(o\.groups\)/.test(cl) && /groups: jparse\(m\.groups\)/.test(cl) && /m\.ginfo = S\(o\.groupInfo\)/.test(cl) && /groupInfo: jparse\(m\.ginfo\)/.test(cl), 'the category list and what each is for sync with the menu');
+});
+test('a category kind decides drink and kitchen, not its name; old menus keep working', function () {
+  var m = JSON.parse(JSON.stringify(MENU));
+  m.categories.push({ id: 'c5', name: 'Bakes', group: 'Pastries', sizes: [], lid: 'none' }); m.items.push({ id: 'i5', cat: 'c5', name: 'Muffin', options: [{ label: 'Regular', price: 50 }] });
+  var S = boot({ marinabays_menu_v1: m }), D = global.MBData, muffin = { name: 'Muffin', opt: '', price: 50, qty: 1, addons: [], cat: 'c5', itemId: 'i5', k: 'i5|0||' };
+  eq([D.groupInfo('Drinks').kind, D.groupInfo('Food').kind, D.groupInfo('Food').kitchen, D.groupInfo('Pastries').kind, D.groupInfo('Pastries').kitchen], ['drink', 'food', true, 'other', false]);   // an old menu is read by name
+  eq([S.isFood(muffin), S.isDrink(muffin), S.isFood(croissant()), S.isDrink(latte())], [false, false, true, true]);
+  D.setGroupInfo('Pastries', 'other', true); eq(S.isFood(muffin), true);      // the kitchen switch makes pastries go to the kitchen
+  D.setGroupInfo('Food', 'food', false); eq(S.isFood(croissant()), false);     // and food can stay out of it
+  D.setGroupInfo('Bar snacks', 'drink', false); eq(D.groupInfo('bar snacks').kind, 'drink');
+  D.renameGroupInfo('Bar snacks', 'Cold bar'); eq([D.groupInfo('Cold bar').kind, D.groupInfo('Bar snacks').kind], ['drink', 'other']);
+  var m2 = JSON.parse(JSON.stringify(MENU)); m2.groupInfo = { drinks: { kind: 'bogus', kitchen: 'x' } };
+  boot({ marinabays_menu_v1: m2 }); eq(global.MBData.groupInfo('Drinks'), { kind: 'drink', kitchen: false });   // bad saved values fall back
+});
+test('an add-on group can be set to Kitchen or Bar; Auto follows its sections', function () {
+  var m = JSON.parse(JSON.stringify(MENU));
+  m.addonGroups = [{ id: 'g9', name: 'Rice', cats: ['c1', 'c2'], items: [{ id: 'x1', name: 'Extra rice', price: 20 }], dest: 'kitchen' }, { id: 'g8', name: 'Shots', cats: ['c2'], items: [{ id: 'x2', name: 'Extra shot', price: 30 }], dest: 'bar' }, { id: 'g7', name: 'Sauce', cats: ['c2'], items: [{ id: 'x3', name: 'Extra sauce', price: 10 }] }];
+  var S = boot({ marinabays_menu_v1: m }); function ex(n) { return { name: n, opt: '', price: 1, qty: 1, addons: [], k: 'ex|g|a' }; }
+  eq([S.isFood(ex('Extra rice')), S.isFood(ex('Extra shot')), S.isFood(ex('Extra sauce'))], [true, false, true]);
+  eq(global.MBData.getMenu().addonGroups.map(function (g) { return g.dest; }), ['kitchen', 'bar', 'auto']);
+});
+test('a size can name its own lid; without one the old rule stays', function () {
+  var m = JSON.parse(JSON.stringify(MENU));
+  m.items[0].options = [{ label: '12 oz hot', price: 90 }, { label: '16 oz iced', price: 110, lid: 'dome' }, { label: '12 oz hot', price: 95, lid: 'none' }, { label: '16 oz iced', price: 120, lid: 'black' }];
+  var S = boot({ marinabays_menu_v1: m }); S.start(0, 'Ana');
+  function line(i) { return latte({ opt: m.items[0].options[i].label, price: m.items[0].options[i].price, optIdx: i, k: 'i1|' + i + '||' }); }
+  var s = sellL(S, [line(0), line(1), line(2), line(3)]);
+  eq(s.lines.map(function (l) { return l.lid; }), ['Black lids', 'Dome lids', null, 'Black lids']);
+  eq(s.lines.map(function (l) { return l.cup; }), ['12oz double wall', '16oz dabba', '12oz double wall', '16oz dabba']);
 });
 
 /* ================= out of stock ================= */

@@ -112,11 +112,12 @@
         // the categories of items (Drinks, Food...) in their order. Only a list that was set is sent: a phone that never set one has nothing
         // to say, so the list of the phone that did reaches it (an empty default must not win over a real list)
         if (Array.isArray(o.groups) && o.groups.length) m.groups = S(o.groups);
+        if (o.groupInfo && typeof o.groupInfo === 'object' && Object.keys(o.groupInfo).length) m.ginfo = S(o.groupInfo);   // what each category is for
         return m;
       },
       from: function (m) {
         var od = ord(m);
-        return { categories: ordered(collect(m, 'cat:'), od.cats), items: ordered(collect(m, 'item:'), od.items), addonGroups: ordered(collect(m, 'grp:'), od.grps), groups: jparse(m.groups) || [] };
+        return { categories: ordered(collect(m, 'cat:'), od.cats), items: ordered(collect(m, 'item:'), od.items), addonGroups: ordered(collect(m, 'grp:'), od.grps), groups: jparse(m.groups) || [], groupInfo: jparse(m.ginfo) || {} };
       }
     },
     inventory: {

@@ -88,3 +88,17 @@ Before you rely on it:
 - Check the bar copy: it is the receipt with BAR COPY at the top (my reading of "Print Bar Copy").
 - The Done screen says Sent to kitchen only after the cloud confirms the ticket; a phone that is not signed in says Not sent and Retry.
 - Done tickets: only the last 30 are kept.
+
+Update on 8 December 2026: new look, new Menu editor, kitchen add-ons
+
+1. Look. The whole app now follows the cafe's posts: cream paper, deep harbor teal, brass gold, wave brown. Headings use DM Serif Display and text uses Montserrat. Both fonts are saved in shared/fonts (no internet needed). The header is cream with a brass line and a soft blob, the logo has no white box, buttons are rounded with a brass edge, cards are rounded, and section labels are sentence case instead of small capitals. The colors and fonts are in shared/css/brand.css and a short last block in shared/css/ui.css. The customer menu page (apps/public-menu) uses the same look. The kitchen screen keeps its own layout and only takes the new colors and fonts.
+
+2. Menu editor (apps/menu). It now goes Category, then Section, then Item. A blank menu shows "Start your menu" with Drinks, Food, Pastries and Something else. A category has a name, a kind (Drinks, Food or Other) and a switch "Send to the kitchen screen". Sections sit inside a category. Items sit inside a section. A drink item has sizes, prices and a lid for each size (automatic, flat, dome, black or none). A food item has types or flavors, each with its own price. You can search all items and see the prices that need checking from the first screen. Items can be moved to another section. The Add-ons tab has a "Made by" box for each group: follows its sections, Kitchen or Bar.
+
+3. Kitchen and add-ons. Before, a line went to the kitchen only if its category was named exactly "Food". Now the category's own switch decides, so Pastries or Rice meals can go to the kitchen with any name. An add-on group set to Kitchen always shows on the kitchen screen, even when ordered by itself; one set to Bar never does. Follows its sections is the old behavior. Drinks are decided by the category kind, not by the word "drink" in its name.
+
+4. Data. The menu has a new field groupInfo (what each category is for) and each add-on group has dest. Each size can have lid. An older menu is read by name (Drinks is a drink, Food goes to the kitchen) and nothing is written until the menu is saved. groupInfo syncs with the menu (sync_menu key ginfo, no rules change needed). The CSV has Category and Lid columns.
+
+5. Tests. All 30 test files pass. New checks in tests-pos-menu.js: category kind and kitchen switch, add-on Kitchen or Bar, lid per size, editor structure. Cache is mbc-v58.
+
+Before you rely on it: update every phone together, open the Menu editor once and check the kind and kitchen switch of each category, and look at the lids on the drink sizes.

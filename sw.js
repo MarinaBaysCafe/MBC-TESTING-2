@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. */
-var CACHE = 'mbc-v56';
+var CACHE = 'mbc-v58';
 /* Old page addresses (before the move into folders) and where they are now. Installed apps and bookmarks keep working. */
 var LEGACY = {
   "pos.html": "apps/pos/",
@@ -50,6 +50,8 @@ var FILES = [
   './shared/css/app.css',
   './shared/css/wide.css',
   './shared/css/brand.css',
+  './shared/fonts/dm-serif-display.woff2',
+  './shared/fonts/montserrat.woff2',
   './shared/css/ui.css',
   './apps/shift/',
   './apps/calendar/',

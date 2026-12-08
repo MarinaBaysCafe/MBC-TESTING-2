@@ -252,8 +252,8 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   dom = await pos({ 'marinabays_cart_v1': FD, 'marinabays_config_v1': base['marinabays_config_v1'] }); w = dom.window; d = w.document; w.MBShift.start(100, 'Ana');
   click(w, d.getElementById('openCart')); await sleep(20);
   ok(/Food/.test(d.getElementById('sheet').textContent) && /Drinks/.test(d.getElementById('sheet').textContent) && d.getElementById('sheet').textContent.indexOf('Food') < d.getElementById('sheet').textContent.indexOf('Drinks'), 'food and drinks: order shows Food, then Drinks (the order they were sold in)');
-  var cp = w.MBShift.splitLines(CART);
-  ok(cp.food.length === 1 && cp.food[0].name === 'Mocha' && cp.drinks.length === 1 && cp.drinks[0].name === 'Latte', 'food and drinks: a cup size means a drink, the rest is food');
+  var cp = w.MBShift.splitLines(FD);
+  ok(cp.food.length === 1 && cp.food[0].name === 'Mocha' && cp.drinks.length === 1 && cp.drinks[0].name === 'Latte', 'food and drinks: only a Food section is food, the rest is not');
   var rt = w.MBPrinter.preview(function (p) { w.MBShift.orderReceipt(p, FD, { type: 'dine', q: 1, cust: '' }); }, 58).split('\n');
   var fi = rt.indexOf('FOOD'), di = rt.indexOf('DRINKS');
   ok(fi > -1 && di > fi && /^-+$/.test(rt[di - 1]), 'food and drinks: receipt has FOOD, a dashed line, then DRINKS');

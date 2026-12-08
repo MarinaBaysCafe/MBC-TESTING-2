@@ -3,8 +3,8 @@
    kitchen line and the two copies, and Mark corrected / Delete / Correct order change the ticket. Needs jsdom. */
 var K = require('./jsdom-kit'), FX = require('./fixtures'), ok = K.ok, sleep = K.sleep;
 function q(d, s) { return d.querySelector(s); }
-var LATTE = { name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 1, k: 'k1' };     // a cup size: a drink
-var MOCHA = { name: 'Mocha', opt: 'Regular', price: 100, addons: [], note: 'less sugar', qty: 2, k: 'k2' };   // no cup: food
+var LATTE = { name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 1, k: 'k1', cat: 'c1' };     // Drinks section: not food
+var MOCHA = { name: 'Mocha', opt: 'Regular', price: 100, addons: [], note: 'less sugar', qty: 2, k: 'k2', cat: 'c2' };   // Food section: food
 function kitchen(w) { return JSON.parse(w.localStorage.getItem('marinabays_kitchen_v1') || '{"tickets":[]}').tickets; }
 async function openPos(lines) {
   var dom = await K.open('apps/pos/', { wait: 900, seed: {
@@ -68,7 +68,7 @@ async function charge(w, d) {
   dom = await openPos([MOCHA]); w = dom.window; d = w.document;
   await charge(w, d);
   var old = w.MBShift.sales()[0];
-  var fixed = w.MBShift.makeSale([MOCHA, Object.assign({}, LATTE, { name: 'Croissant', opt: '', k: 'k3' })], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 500 }], type: 'dine' });
+  var fixed = w.MBShift.makeSale([MOCHA, Object.assign({}, MOCHA, { name: 'Croissant', opt: '', k: 'k3', qty: 1 })], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 500 }], type: 'dine' });
   fixed.fix = old.id;
   ok(w.MBShift.addSale(fixed) && w.MBShift.markCorrected(old.id, true, true), 'Correct order saves the new order and marks the old one Corrected');
   // the POS sends it the same way charge.js does

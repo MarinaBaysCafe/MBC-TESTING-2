@@ -157,6 +157,14 @@
     var m = /(\d+)\s*oz/i.exec(label || ''); if (!m) return null;
     return m[1] + 'oz ' + (/hot/i.test(label) ? 'double wall' : 'dabba');
   }
+  var LIDS = { flat: 'Flat lids', dome: 'Dome lids', black: 'Black lids' };
+  // a size can name its own lid (flat, dome, black or none); without one the section and the size name decide, as before
+  function lidFor(cat, itemId, optIdx, label) {
+    var it = itemId ? D.item(itemId) : null, o = it && it.options && optIdx != null ? it.options[optIdx] : null;
+    if (o && o.lid === 'none') return null;
+    if (o && LIDS[o.lid] && cupName(label)) return LIDS[o.lid];
+    return lidName(cat, label);
+  }
   function lidName(cat, label) {
     if (!cupName(label)) return null;
     if (cat && cat.lid === 'none') return null;
@@ -173,18 +181,37 @@
       var cid = l.cat || '';
       if (!cid && l.itemId) { var it = D.item(l.itemId); cid = it ? it.cat : ''; }
       var c = cid ? D.cat(cid) : null;
-      if (c) return c.group ? /drink/i.test(c.group) : !!cupName(l.opt);
+      if (c) return c.group ? D.groupInfo(c.group).kind === 'drink' : !!cupName(l.opt);
+      if (l.cg) return D.groupInfo(l.cg).kind === 'drink';
       if (cupName(l.opt)) return true;
       var gs = (D.getMenu().addonGroups || []).filter(function (g) { return (g.items || []).some(function (a) { return a.name === l.name; }); });
       var g0 = gs[0];
-      if (g0 && g0.cats && g0.cats.length) return g0.cats.every(function (id) { var x = D.cat(id); return !!x && /drink/i.test(x.group || ''); });
+      if (g0 && g0.cats && g0.cats.length) return g0.cats.every(function (id) { var x = D.cat(id); return !!x && D.groupInfo(x.group).kind === 'drink'; });
     } catch (e) {}
     return false;
   }
-  // keeps the order of the lines inside each part
+  /* A line is food only when its menu section is in the Food group (the category set on the section in the Menu app).
+     Pastries, Drinks or any other group is not food. A line keeps the group it had when it was sold (cg), so old sales still work.
+     An Extra with no section (like Rice) is food only when every section it can be added to is a Food section. */
+  function isFood(l) {
+    try {
+      var cid = l.cat || '';
+      if (!cid && l.itemId) { var it = D.item(l.itemId); cid = it ? it.cat : ''; }
+      var c = cid ? D.cat(cid) : null;
+      if (c) return !!c.group && D.groupInfo(c.group).kitchen;
+      if (l.cg) return D.groupInfo(l.cg).kitchen;
+      var gs = (D.getMenu().addonGroups || []).filter(function (g) { return (g.items || []).some(function (a) { return a.name === l.name; }); });
+      var g0 = gs[0];
+      if (g0 && g0.dest === 'kitchen') return true;      // an add-on group set to Kitchen always goes to the kitchen screen, one set to Bar never does
+      if (g0 && g0.dest === 'bar') return false;
+      if (g0 && g0.cats && g0.cats.length) return g0.cats.every(function (id) { var x = D.cat(id); return !!x && !!x.group && D.groupInfo(x.group).kitchen; });
+    } catch (e) {}
+    return false;
+  }
+  // food = lines from a Food section; drinks = everything else (kept under this name for older code). Keeps the order of the lines.
   function splitLines(list) {
     var food = [], drinks = [];
-    (list || []).forEach(function (l) { (isDrink(l) ? drinks : food).push(l); });
+    (list || []).forEach(function (l) { (isFood(l) ? food : drinks).push(l); });
     return { food: food, drinks: drinks };
   }
   /* Lines grouped by the category of the item (Drinks, Food, Pastries... set on the section in the Menu app), in the order of the
@@ -216,7 +243,7 @@
       var catId = l.cat || ((itemId && D.item(itemId)) || {}).cat, cat = catId ? D.cat(catId) : null;
       var o = { name: l.name, opt: l.opt || '', price: Number(l.price) || 0,
                addons: (l.addons || []).map(function (a) { return a.q ? { n: a.n, p: Number(a.p) || 0, q: a.q, u: Number(a.u) || 0 } : { n: a.n, p: Number(a.p) || 0 }; }),
-               note: l.note || '', qty: l.qty, cup: cupName(l.opt), lid: lidName(cat, l.opt), cat: catId || '', itemId: itemId, optIdx: optIdx };
+               note: l.note || '', qty: l.qty, cup: cupName(l.opt), lid: lidFor(cat, itemId, optIdx, l.opt), cat: catId || '', itemId: itemId, optIdx: optIdx };
       if (cat) { o.cn = cat.name; if (cat.group) o.cg = cat.group; }   // the section and category at the time of the sale (for reprints)
       if (l.sel && l.sel.length) o.sel = l.sel.map(function (x) { return { g: String(x.g || ''), v: String(x.v || '') }; });   // the section's option choices, e.g. Type: Iced
       var da = pay.lineDisc ? Number(pay.lineDisc[li]) || 0 : 0;      // the discount chosen on this line (pesos)
@@ -679,25 +706,8 @@
     if (s.cor) p.center('CORRECTED - NOT COUNTED', { b: true });
     slipFoot(p, fmtDT(s.t), s.rno || '#' + (sales.sales.indexOf(s) + 1));
   }
-  // kitchen copy of a sale: food only (drinks are left out), with the options and notes. Printed by hand, as a backup of the kitchen screen.
-  function kitchenReceipt(p, s, label) {
-    var food = splitLines(s.lines).food;
-    p.center(label || 'KITCHEN COPY', { b: true, big: true });
-    p.center(typeText(s.type).toUpperCase(), { b: true, big: true });
-    if (s.q) p.center('Queue no. ' + s.q, { b: true });
-    if (tagNo(s.bp) || tagNo(s.tb)) p.center([tagNo(s.bp) ? 'Beeper ' + tagNo(s.bp) : '', tagNo(s.tb) ? 'Table ' + tagNo(s.tb) : ''].filter(Boolean).join('   '), { b: true });
-    p.center(String(s.rno || ''));
-    p.rule('.');
-    food.forEach(function (l) {
-      p.text(l.qty + ' x ' + l.name, { b: true });
-      var extra = []; if (l.opt) extra.push(l.opt); (l.sel || []).forEach(function (x) { if (x.v) extra.push(x.v); }); (l.addons || []).forEach(function (a) { extra.push('+ ' + a.n); });
-      extra.forEach(function (x) { p.text('  ' + x, { indent: '    ' }); });
-      if (l.note) p.text('  Note: ' + l.note, { indent: '    ' });
-    });
-    p.rule('.');
-    p.center(fmtDT(s.t));
-    p.footer();
-  }
+  // kitchen copy of a sale: exactly the bar copy (the full receipt), only the label is different. Printed by hand.
+  function kitchenReceipt(p, s, label) { saleReceipt(p, s, { label: label || 'KITCHEN COPY' }); }
   // order slip printed before payment, from the POS cart
   function orderReceipt(p, cartLines, o) {
     var cur = shifts.cur, total = 0;
@@ -715,7 +725,7 @@
     sales: function () { return sales.sales; }, salesOf: salesOf, makeSale: makeSale, cashOf: cashOf, addSale: addSale, markCorrected: markCorrected, deleteSale: deleteSale, deleteShift: deleteShift, renumber: renumber, syncWarning: syncWarning,
     shifts: function () { return shifts; }, saveShifts: saveShifts, index: cachedIndex, day: day, month: month, settleShift: settleShift, current: current, start: start, close: close, report: report, lastActual: lastActual,
     lastStart: lastStart, saveSales: saveSales, posName: posName, setPosName: setPosName, lastUser: lastUser, countedCash: countedCash, expensesBetween: expensesBetween,
-    isDrink: isDrink, splitLines: splitLines, groupLines: groupLines, tagNo: tagNo,
+    isDrink: isDrink, isFood: isFood, splitLines: splitLines, groupLines: groupLines, tagNo: tagNo,
     reportReceipt: reportReceipt, saleReceipt: saleReceipt, kitchenReceipt: kitchenReceipt, orderReceipt: orderReceipt, typeText: typeText, foodLines: function (lines) { return splitLines(lines).food; }, receiptNo: receiptNo, isNewNo: isNewNo, cafe: cafe, nextQ: nextQ, correctPrompt: correctPrompt, modal: modal, ask: ask
   };
 })();

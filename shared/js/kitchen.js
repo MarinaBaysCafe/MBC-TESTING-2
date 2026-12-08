@@ -2,7 +2,7 @@
 
    Kitchen tickets: the food of each order, for the kitchen screen (apps/kitchen/).
 
-   The POS calls send() after an order is saved. Only food goes to the kitchen (drinks are left out, using the same rule as the
+   The POS calls send() after an order is saved. Only food goes to the kitchen screen (drinks, pastries and anything not in a Food section are left out; see isFood in shift-lib.js). The printed kitchen copy is different: it is the full receipt, same as the bar copy.
    receipt). An order with no food sends nothing. The tickets live in one synced list (marinabays_kitchen_v1, sync_kitchen), one
    record per ticket, so the kitchen screen gets them through cloud.js like any other list.
 

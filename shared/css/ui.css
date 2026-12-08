@@ -12,7 +12,7 @@
   --line-2: #c5d0d0;
   --shadow-1: 0 1px 2px rgba(13, 58, 78, .06), 0 1px 3px rgba(13, 58, 78, .05);
   --hover: #f4f8f7;
-  --press: #e8f0f1;
+  --press: #ece4d1;
 }
 
 /* ---- type ---- */
@@ -113,3 +113,16 @@ body.pg-home .links a b { font-size: 15px; font-weight: 700; }
 .chip.on, .chips2 button.on { background: var(--harbor); border-color: var(--harbor); color: #fff; font-weight: 650; }
 .chips2 { flex-wrap: wrap; overflow-x: visible; gap: 8px; }
 body.pg-pos .chip { min-height: 36px; }
+
+/* ---- cafe look, last word (colors and fonts in brand.css) ---- */
+body .sect, body h2.sec { font-family: var(--serif); font-size: 20px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--harbor); }
+body h2.sec { margin: 26px 16px 10px; }
+body .exp-h, body .day-h, body .box h3, body .set-card h3, body .sh-head b, body .editbar b, body .monthbar h2 { font-family: var(--serif); font-weight: 400; color: var(--harbor); }
+body .sh-head b { font-size: 22px; } body .editbar b { font-size: 20px; } body .monthbar h2 { font-size: 22px; }
+body .bigbtn { border-radius: 16px; background: var(--harbor); font-size: 21px; font-weight: 400; }
+body .tile { background: var(--paper); border-radius: 18px; }
+.top img, .logo img { mix-blend-mode: multiply; }
+body .st b, body .big { font-family: var(--serif); font-weight: 400; }
+html body[class] .apps a { border: 1.5px solid var(--harbor); background: transparent; color: var(--harbor); border-radius: 12px; }
+html body[class] .apps a:hover, html body[class] .apps a:active { background: #ece4d1; }
+html body[class] .apps a.on { background: var(--harbor); color: #fff; }
