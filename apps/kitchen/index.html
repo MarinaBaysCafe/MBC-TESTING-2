@@ -67,6 +67,18 @@
   .rc { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 17px; }
   .rc .sm { font-size: 13px; color: var(--muted); }
   .empty { padding: 40px 16px; text-align: center; font-size: 18px; color: var(--muted); }
+  /* tickets laid out like the printed receipt */
+  .tk { font-family: "Courier New", Courier, "Liberation Mono", monospace; color: #000; border-radius: 4px; }
+  .tk-q { text-align: center; padding-top: 10px; font-size: 18px; }
+  .tk-q b { display: block; font-size: 56px; line-height: 1.1; }
+  .tk-id { text-align: center; white-space: pre-wrap; }
+  .tk-type { font-size: 24px; padding: 6px 14px 0; display: block; }
+  .tk-cust { font-size: 17px; }
+  .tk-lines { border-top: 3px dotted #000; border-bottom: 3px dotted #000; margin: 8px 14px; padding: 8px 0; }
+  .ln { margin: 0 0 4px; padding: 4px 0; font-size: 21px; }
+  .ln .op, .ln .nt { color: #000; font-size: 17px; font-style: normal; padding-left: 2ch; }
+  .tk-time { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: #000; }
+  .done { margin-bottom: 14px; }
 </style>
 </head>
 <body class="pg-kitchen">
@@ -115,20 +127,21 @@
     var h = '<article class="tk' + (late ? ' late' : '') + (t.void ? ' void' : '') + '" aria-label="' + esc(typeText(t) + ' ' + idText(t)) + '">';
     if (t.void) h += '<div class="bn void">VOID: ' + (t.voidWhy === 'deleted' ? 'order deleted' : 'order corrected') + ' · do not make</div>';
     else if (t.rev) h += '<div class="bn upd">UPDATED' + (t.rev > 1 ? ' ' + t.rev + ' times' : '') + ' · ' + clock(t.ut || t.t) + '</div>';
-    h += '<div class="tk-top"><b class="tk-type">' + typeText(t) + '</b><span class="tk-no">' + esc(t.rno) + '</span></div>';
-    if (idText(t)) h += '<div class="tk-id">' + esc(idText(t)) + '</div>';
-    h += '<div class="tk-time">' + clock(t.t) + ' · ' + mins(t.t) + ' min' + (late ? ' · LATE' : '') + '</div>';
-    if (t.cust) h += '<div class="tk-cust">' + esc(t.cust) + '</div>';
+    if (t.q) h += '<div class="tk-q">Queue no.<b>' + esc(t.q) + '</b></div>';
+    var tags = [t.bp ? 'Beeper ' + t.bp : '', t.tb ? 'Table ' + t.tb : ''].filter(Boolean).join('   ');
+    if (tags) h += '<div class="tk-id">' + esc(tags) + '</div>';
+    if (t.cust) h += '<div class="tk-cust">Customer: ' + esc(t.cust) + '</div>';
+    h += '<b class="tk-type">' + typeText(t) + '</b>';
     h += '<ul class="tk-lines">';
     (t.lines || []).forEach(function (l) {
       h += '<li class="ln' + (l.hl ? ' hl' : '') + '"><b>' + esc(l.qty) + ' x ' + esc(l.name) + '</b>' + (l.hl ? '<span class="tag new">CHANGED</span>' : '') +
-        ((l.opts || []).length ? '<div class="op">' + esc(l.opts.join(', ')) + '</div>' : '') + (l.note ? '<div class="nt">Note: ' + esc(l.note) + '</div>' : '') + '</li>';
+        ((l.opts || []).length ? '<div class="op">' + l.opts.map(esc).join('<br>') + '</div>' : '') + (l.note ? '<div class="nt">Note: ' + esc(l.note) + '</div>' : '') + '</li>';
     });
     (t.gone || []).forEach(function (l) {
       h += '<li class="ln gone"><s>' + esc(l.qty) + ' x ' + esc(l.name) + '</s><span class="tag can">CANCELLED</span></li>';
     });
     if (!(t.lines || []).length) h += '<li class="ln none">No food on this order now</li>';
-    h += '</ul><button class="done" type="button" data-done="' + esc(t.id) + '">Done</button></article>';
+    h += '</ul><div class="tk-time"><span>' + clock(t.t) + ' - ' + mins(t.t) + ' min' + (late ? ' - LATE' : '') + '</span><span>' + esc(t.rno) + '</span></div><button class="done" type="button" data-done="' + esc(t.id) + '">Done</button></article>';
     return h;
   }
   function recallHtml() {

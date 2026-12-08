@@ -18,17 +18,51 @@
 <link rel="apple-touch-icon" href="../../shared/icons/counter-apple-touch-icon.png">
 <link rel="stylesheet" href="../../shared/css/app.css">
 <style>
-  .tabs { grid-template-columns: repeat(4, 1fr); }
-  .pick { padding: 10px 16px; border-bottom: 1px solid var(--line); }
-  .pick select { width: 100%; height: 44px; border: 1.5px solid #c9c1b5; border-radius: 6px; padding: 0 10px; font: inherit; background: #fff; color: var(--ink); }
+  .tabs { grid-template-columns: repeat(3, 1fr); }
   .movers { display: flex; gap: 4px; }
-  .og-card { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
-  .og-card .mini-row { margin: 0 0 8px; padding: 0; }
-  .og-card .field { width: 100%; }
-  .og-card .check { padding: 8px 0 0; }
   .movers button { width: 44px; height: 44px; }
-  .grp-title { padding: 12px 16px 4px; font-size: 13px; font-weight: 650; color: var(--muted); }
+  .hello { margin: 18px 16px; padding: 22px 18px; border-radius: 22px; background: var(--paper); border: 1.5px solid var(--line); position: relative; overflow: hidden; }
+  .hello::after { content: ""; position: absolute; right: -30px; top: -30px; width: 120px; height: 110px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 120'%3E%3Cpath d='M20 10C60-8 120-6 150 20V120C110 100 90 70 50 60S-10 40 20 10Z' fill='%23d49a38' fill-opacity='.35'/%3E%3C/svg%3E") no-repeat center / contain; pointer-events: none; }
+  .hello h2 { margin: 0 0 6px; font-family: var(--serif); font-weight: 400; font-size: 26px; color: var(--harbor); }
+  .hello p { margin: 0 0 14px; color: var(--muted); font-size: 14px; max-width: 30em; }
+  .quick-add { display: flex; flex-wrap: wrap; gap: 8px; }
+  .quick-add .btn { height: 46px; }
+  .gcard { display: flex; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 10px 16px; padding: 14px 14px 14px 16px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--paper); text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+  .gcard:active { background: #f7ebd0; border-color: var(--brass); }
+  .gcard .ico { flex: none; width: 46px; height: 46px; border-radius: 50% 50% 50% 14px; background: #f7ebd0; color: var(--harbor); display: grid; place-items: center; }
+  .gcard .ico svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .gcard .what { flex: 1; min-width: 0; }
+  .gcard b { display: block; font-family: var(--serif); font-weight: 400; font-size: 20px; color: var(--harbor); }
+  .gcard .s { display: block; font-size: 13px; color: var(--muted); }
+  .gcard i { font-style: normal; font-size: 24px; color: var(--muted); }
+  .gwrap { display: flex; align-items: center; }
+  .gwrap .gcard { flex: 1; width: auto; margin-right: 0; }
+  .gwrap .movers { flex-direction: column; gap: 2px; margin-right: 8px; }
+  .gwrap .movers button { width: 36px; height: 36px; min-height: 0; padding: 0; }
+  .kseg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 4px 16px 12px; }
+  .kseg button { min-height: 64px; border: 1.5px solid #cdc3ad; border-radius: 14px; background: var(--paper); font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; padding: 8px 4px; }
+  .kseg button small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .kseg button.on { background: var(--harbor); border-color: var(--harbor); color: #fff; }
+  .kseg button.on small { color: #cfe1e6; }
+  .og-card { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+  .og-card .mini-row { margin: 0 0 8px; padding: 0; border: none; }
+  .og-card .field { width: 100%; }
+  .og-card .check { padding: 8px 0 0; border: none; }
   .check-list .check { min-height: 44px; }
+  .crumb { padding: 12px 16px 0; font-size: 12px; color: var(--muted); }
+  .crumb b { color: var(--harbor); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 20px; background: #e4eef0; color: var(--harbor); border: 1px solid #b9d3da; margin-left: 6px; vertical-align: 2px; }
+  .tag.k { background: #f7ebd0; color: #7d5a14; border-color: #e8d29d; }
+  .vrow { display: grid; grid-template-columns: 1fr 92px 44px; gap: 8px; align-items: center; padding: 8px 16px 0; }
+  .vrow .field { width: 100%; max-width: none; text-align: left; }
+  .vrow .field.n { text-align: right; }
+  .vrow .lidsel { grid-column: 1 / 3; height: 40px; border: 1.5px solid #cdc3ad; border-radius: 10px; background: var(--paper); padding: 0 8px; font: inherit; font-size: 14px; color: var(--ink); }
+  .vrow .x { width: 44px; height: 44px; border: none; background: none; color: var(--muted); font-size: 22px; cursor: pointer; }
+  .vsep { height: 1px; background: var(--line); margin: 8px 16px 0; }
+  .addon-peek { margin: 0 16px 8px; padding: 10px 12px; border-radius: 12px; background: #f7ebd0; font-size: 13px; color: #6b4d10; }
+  .search { padding: 12px 16px 0; }
+  .search input { width: 100%; height: 46px; border: 1.5px solid #cdc3ad; border-radius: 14px; padding: 0 14px; font: inherit; background: var(--paper); color: var(--ink); }
+  .pubbox { margin: 18px 16px 24px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); }
 </style>
 <link rel="stylesheet" href="../../shared/css/wide.css">
 <link rel="stylesheet" href="../../shared/css/brand.css">
@@ -43,11 +77,22 @@
   </div>
 
   <main id="main">
-    <!-- ITEMS -->
-    <section class="view on" id="v-items">
-      <div class="pick"><select id="catSel" aria-label="Show items from"></select></div>
-      <div id="itemList"></div>
-      <button class="add-btn" id="addItem">Add item</button>
+    <!-- MENU HOME: the categories -->
+    <section class="view on" id="v-menu">
+      <div id="hello" class="hello" hidden>
+        <h2>Start your menu</h2>
+        <p>Begin with a category. It says what kind of things you sell. Then add sections inside it, and the items inside each section.</p>
+        <div class="quick-add">
+          <button class="btn" type="button" data-quick="Drinks|drink">Drinks</button>
+          <button class="btn" type="button" data-quick="Food|food">Food</button>
+          <button class="btn" type="button" data-quick="Pastries|other">Pastries</button>
+          <button class="btn" type="button" data-quick="|food">Something else</button>
+        </div>
+      </div>
+      <div class="search" id="searchBox"><input id="qSearch" type="search" placeholder="Search all items" aria-label="Search all items" autocomplete="off"></div>
+      <div id="results"></div>
+      <div id="grpList"></div>
+      <button class="add-btn" id="addGrp" type="button">Add category</button>
       <div class="pubbox" id="pubBox">
         <div class="sect" style="padding:0 0 2px">Public menu and QR code</div>
         <p class="help2" id="pubStatus" role="status" style="margin:0 0 8px">Checking...</p>
@@ -56,72 +101,93 @@
       </div>
     </section>
 
-    <!-- ITEM EDIT -->
+    <!-- CATEGORY -->
+    <section class="view" id="v-group">
+      <div class="editbar"><button class="icon-btn" data-back="menu" aria-label="Back">&#8249;</button><b id="groupTitle">Category</b></div>
+      <div class="frow"><label for="gName">Name</label><input class="field" id="gName" type="text" maxlength="30" placeholder="For example Drinks" autocomplete="off"></div>
+      <div class="sect sm">What is it for?</div>
+      <div class="kseg" id="gKind">
+        <button type="button" data-k="drink">Drinks<small>cups, sizes, lids</small></button>
+        <button type="button" data-k="food">Food<small>plates, kitchen</small></button>
+        <button type="button" data-k="other">Other<small>pastries, retail</small></button>
+      </div>
+      <label class="check"><input type="checkbox" id="gKitchen"> Send to the kitchen screen</label>
+      <div class="sub-note top" id="gKitchenNote"></div>
+      <div id="gSecWrap">
+        <div class="sect sm">Sections</div>
+        <div class="sub-note">The order here is the order of the buttons in the point of sale.</div>
+        <div id="catList"></div>
+        <button class="add-btn" id="addCat" type="button">Add section</button>
+      </div>
+      <div class="actions"><button class="primary" id="saveGroup" type="button">Save</button><button class="text-btn danger" id="delGroup" type="button">Delete</button></div>
+    </section>
+
+    <!-- SECTION -->
+    <section class="view" id="v-cat">
+      <div class="editbar"><button class="icon-btn" data-back="group" aria-label="Back">&#8249;</button><b id="catTitle">Section</b></div>
+      <div class="crumb" id="catCrumb"></div>
+      <div class="frow"><label for="cName">Name</label><input class="field" id="cName" type="text" maxlength="40" placeholder="For example Hot coffee" autocomplete="off"></div>
+      <div class="frow"><label for="cGroup">Category</label><select class="field" id="cGroup"></select></div>
+      <div class="frow"><label for="cNote">Note</label><input class="field" id="cNote" type="text" maxlength="50" placeholder="Optional" autocomplete="off"></div>
+      <div class="frow" id="cLidRow"><label for="cLid">Usual lid</label><select class="field" id="cLid"><option value="flat">Flat lid</option><option value="dome">Dome lid (round, frappe)</option><option value="none">No lid</option></select></div>
+      <div class="sect sm">Choices on every item</div>
+      <div class="sub-note">Things the cashier picks on every item of this section, for example Type (Hot, Iced).</div>
+      <div id="ogRows"></div>
+      <div class="pad"><button class="small-btn" id="addOg" type="button">+ Add choices</button></div>
+      <div class="block" id="cSizesBlock"><label for="cSizes">Usual sizes</label><small>Separate with commas. New items in this section start with these sizes. Write the oz, like 16 oz iced, so cups are counted.</small><input class="field" id="cSizes" type="text" placeholder="16 oz iced, 22 oz iced" autocomplete="off"></div>
+      <div class="actions"><button class="primary" id="saveCat" type="button">Save</button><button class="text-btn danger" id="delCat" type="button">Delete</button></div>
+      <div id="itemsWrap">
+        <div class="sect sm">Items</div>
+        <div class="sub-note">The order here is the order in the point of sale.</div>
+        <div id="itemList"></div>
+        <button class="add-btn" id="addItem" type="button">Add item</button>
+      </div>
+    </section>
+
+    <!-- ITEM -->
     <section class="view" id="v-item">
-      <div class="editbar"><button class="icon-btn" data-back="items" aria-label="Back">&#8249;</button><b id="itemTitle">Item</b></div>
+      <div class="editbar"><button class="icon-btn" data-back="cat" aria-label="Back">&#8249;</button><b id="itemTitle">Item</b></div>
+      <div class="crumb" id="itemCrumb"></div>
       <div class="frow"><label for="iName">Name</label><input class="field" id="iName" type="text" maxlength="50" autocomplete="off"></div>
       <div class="frow"><label for="iDesc">Description</label><input class="field" id="iDesc" type="text" maxlength="90" placeholder="Optional" autocomplete="off"></div>
       <div class="frow"><label for="iCat">Section</label><select class="field" id="iCat"></select></div>
-      <div class="sect sm">Sizes and prices</div>
+      <div class="sect sm" id="optHead">Sizes and prices</div>
+      <div class="sub-note" id="optHelp"></div>
       <div id="optRows"></div>
-      <div class="pad"><button class="small-btn" id="addOpt">+ Add size</button></div>
+      <div class="pad"><button class="small-btn" id="addOpt" type="button">+ Add size</button></div>
+      <div class="sect sm">Add-ons for this item</div>
+      <div class="addon-peek" id="addonPeek"></div>
       <label class="check"><input type="checkbox" id="iBest"> Best seller</label>
       <label class="check"><input type="checkbox" id="iSold"> Out of stock (cannot be ordered)</label>
       <label class="check"><input type="checkbox" id="iCheck"> Price needs checking</label>
       <div class="block"><label for="iNote">Notes</label><small>Only shown here, for you and the staff who edit the menu.</small><textarea autocomplete="off" class="field" id="iNote" rows="2" maxlength="200"></textarea></div>
-      <div class="actions"><button class="primary" id="saveItem">Save</button><button class="text-btn danger" id="delItem">Delete</button></div>
-    </section>
-
-    <!-- SECTIONS -->
-    <section class="view" id="v-cats">
-      <div class="sect sm">Categories</div>
-      <div class="sub-note">The kind of item, for example Drinks, Food or Pastries. Use your own words. The order and the receipt list the items under these, in this order. Each section belongs to one category.</div>
-      <div id="grpList"></div>
-      <div class="pad"><button class="small-btn" id="addGrp" type="button">+ Add category</button></div>
-      <div class="sect sm">Sections</div>
-      <div class="sub-note">The order here is the order of the buttons in the point of sale.</div>
-      <div id="catList"></div>
-      <button class="add-btn" id="addCat">Add section</button>
-    </section>
-
-    <!-- SECTION EDIT -->
-    <section class="view" id="v-cat">
-      <div class="editbar"><button class="icon-btn" data-back="cats" aria-label="Back">&#8249;</button><b id="catTitle">Section</b></div>
-      <div class="frow"><label for="cName">Name</label><input class="field" id="cName" type="text" maxlength="40" autocomplete="off"></div>
-      <div class="frow"><label for="cGroup">Category</label><select class="field" id="cGroup"></select></div>
-      <div class="frow" id="cGroupNewRow" style="display:none"><label for="cGroupNew">New category</label><input class="field" id="cGroupNew" type="text" maxlength="30" placeholder="For example Pastries" autocomplete="off"></div>
-      <div class="frow"><label for="cNote">Note</label><input class="field" id="cNote" type="text" maxlength="50" placeholder="Optional" autocomplete="off"></div>
-      <div class="frow"><label for="cLid">Lid (for stock counts)</label><select class="field" id="cLid"><option value="flat">Flat lid</option><option value="dome">Dome lid (round, frappe)</option><option value="none">No lid (food)</option></select></div>
-      <div class="sect sm">Option groups</div>
-      <div class="sub-note">Choices the cashier picks on every item of this section, for example Type (Hot, Iced) or Lid (Flat, Dome). Sizes and prices are set on each item.</div>
-      <div id="ogRows"></div>
-      <div class="pad"><button class="small-btn" id="addOg" type="button">+ Add option group</button></div>
-      <div class="block"><label for="cSizes">Usual sizes</label><small>Separate with commas. New items in this section start with these sizes.</small><input class="field" id="cSizes" type="text" placeholder="16 oz iced, 22 oz iced" autocomplete="off"></div>
-      <div class="actions"><button class="primary" id="saveCat">Save</button><button class="text-btn danger" id="delCat">Delete</button></div>
+      <div class="actions"><button class="primary" id="saveItem" type="button">Save</button><button class="text-btn danger" id="delItem" type="button">Delete</button></div>
     </section>
 
     <!-- ADD-ONS -->
     <section class="view" id="v-addons">
-      <div class="sub-note top">Add-ons are extras like the Ship Upgrades. Each group is offered on the sections you pick.</div>
+      <div class="sub-note top">Add-ons are extras like extra shot, extra rice or an egg. Each group is offered on the sections you pick, and you choose if the bar or the kitchen makes it.</div>
       <div id="addonList"></div>
-      <button class="add-btn" id="addAddon">Add group</button>
+      <button class="add-btn" id="addAddon" type="button">Add group</button>
     </section>
 
     <!-- ADD-ON EDIT -->
     <section class="view" id="v-addon">
       <div class="editbar"><button class="icon-btn" data-back="addons" aria-label="Back">&#8249;</button><b id="addonTitle">Add-on group</b></div>
       <div class="frow"><label for="aName">Group name</label><input class="field" id="aName" type="text" maxlength="40" autocomplete="off"></div>
+      <div class="frow"><label for="aDest">Made by</label><select class="field" id="aDest"><option value="auto">Follows its sections</option><option value="kitchen">Kitchen (food only)</option><option value="bar">Bar</option></select></div>
+      <div class="sub-note" id="aDestNote"></div>
       <div class="sect sm">Offered on</div>
       <div class="check-list" id="aCats"></div>
       <div class="sect sm">Extras</div>
       <div id="aRows"></div>
-      <div class="pad"><button class="small-btn" id="addExtra">+ Add extra</button></div>
-      <div class="actions"><button class="primary" id="saveAddon">Save</button><button class="text-btn danger" id="delAddon">Delete</button></div>
+      <div class="pad"><button class="small-btn" id="addExtra" type="button">+ Add extra</button></div>
+      <div class="actions"><button class="primary" id="saveAddon" type="button">Save</button><button class="text-btn danger" id="delAddon" type="button">Delete</button></div>
     </section>
 
     <!-- DATA -->
     <section class="view" id="v-data">
-      <div class="prow static"><div class="what"><b id="statMenu"></b><span class="s">The starting menu comes from menu-default.js. Changes made here are saved on this device.</span></div></div>
+      <div class="prow static"><div class="what"><b id="statMenu"></b><span class="s">Changes made here are saved on this device and sync to your other phones.</span></div></div>
       <button class="prow" id="backup"><div class="what"><b>Save a backup</b><span class="s">Downloads the whole menu as a file</span></div><i>&#8250;</i></button>
       <button class="prow" id="restore"><div class="what"><b>Restore from a backup</b><span class="s">Replaces the menu with a saved backup file</span></div><i>&#8250;</i></button>
       <input type="file" id="file" accept=".json,application/json" hidden>
@@ -131,8 +197,7 @@
   </main>
 
   <nav class="tabs">
-    <button class="tab on" data-v="items">Items</button>
-    <button class="tab" data-v="cats">Sections</button>
+    <button class="tab on" data-v="menu">Menu</button>
     <button class="tab" data-v="addons">Add-ons</button>
     <button class="tab" data-v="data">Data</button>
   </nav>
@@ -145,214 +210,193 @@
 <script>
 (function () {
   var D = window.MBData, esc = D.esc, $ = function (id) { return document.getElementById(id); };
-  // Enter in a field of the form saves it
-  [['v-item', 'saveItem'], ['v-cat', 'saveCat'], ['v-addon', 'saveAddon']].forEach(function (p) { $(p[0]).addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); $(p[1]).click(); } }); });
+  // Enter in a field of a form saves it
+  [['v-group', 'saveGroup'], ['v-item', 'saveItem'], ['v-cat', 'saveCat'], ['v-addon', 'saveAddon']].forEach(function (p) { $(p[0]).addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); $(p[1]).click(); } }); });
   var M = D.getMenu();
   function persist(msg) { if (!D.saveMenu()) D.toast('Could not save. Storage may be full.'); else if (msg) D.toast(msg); }
   function num(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
+  var KIND = { drink: 'Drinks', food: 'Food', other: 'Other' };
+  var ICON = {
+    drink: '<svg viewBox="0 0 24 24"><path d="M5 8h12v5a6 6 0 0 1-12 0z"/><path d="M17 9h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M9 3c0 1.5 1.5 1.5 1.5 3M13 3c0 1.5 1.5 1.5 1.5 3"/></svg>',
+    food: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="3"/><path d="M3 4v6M21 4c-2 1-2 4-2 6"/></svg>',
+    other: '<svg viewBox="0 0 24 24"><path d="M4 11h16l-1.5 9h-13z"/><path d="M8 11a4 4 0 0 1 8 0"/></svg>'
+  };
+  function sectionsOf(name) { return M.categories.filter(function (c) { return (c.group || '').toLowerCase() === String(name).toLowerCase(); }); }
+  function itemCount(secs) { return secs.reduce(function (t, c) { return t + D.itemsIn(c.id).length; }, 0); }
+  function plural(n, a, b) { return n + ' ' + (n === 1 ? a : b); }
+  function kindOfSection(c) { return c && c.group ? D.groupInfo(c.group).kind : 'other'; }
 
-  /* ---------- tabs ---------- */
-  var TABMAP = { items: 'items', item: 'items', cats: 'cats', cat: 'cats', addons: 'addons', addon: 'addons', data: 'data' };
+  /* ---------- views ---------- */
+  var TABMAP = { menu: 'menu', group: 'menu', cat: 'menu', item: 'menu', addons: 'addons', addon: 'addons', data: 'data' };
+  var curGroup = null, curCat = null, itemBack = 'cat';
   function show(v) {
     Object.keys(TABMAP).forEach(function (n) { $('v-' + n).classList.toggle('on', n === v); });
     document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('on', t.getAttribute('data-v') === TABMAP[v]); });
     $('main').scrollTop = 0;
-    if (v === 'items') paintItems();
-    if (v === 'cats') { paintGrps(); paintCats(); }
+    if (v === 'menu') paintMenu();
     if (v === 'addons') paintAddons();
     if (v === 'data') paintData();
   }
   document.querySelectorAll('.tab').forEach(function (t) { t.onclick = function () { show(t.getAttribute('data-v')); }; });
-  document.querySelectorAll('[data-back]').forEach(function (b) { b.onclick = function () { show(b.getAttribute('data-back')); }; });
+  // back goes up one level: item to its section, section to its category, category to the menu
+  document.querySelectorAll('[data-back]').forEach(function (b) {
+    b.onclick = function () {
+      var to = b.getAttribute('data-back');
+      if (to === 'cat') { if (itemBack === 'menu') show('menu'); else openCat(curCat, true); }
+      else if (to === 'group') { if (curGroup === null) show('menu'); else openGroup(curGroup, true); }
+      else show(to);
+    };
+  });
 
-  /* ---------- items ---------- */
-  var selCat = 'all';
-  function checkCount() { return M.items.filter(function (i) { return i.check; }).length; }
-  function paintSel() {
-    var h = '<option value="all">All items (' + M.items.length + ')</option>';
-    var n = checkCount(); if (n) h += '<option value="check">Prices to check (' + n + ')</option>';
-    M.categories.forEach(function (c) { h += '<option value="' + esc(c.id) + '">' + esc(c.name) + ' (' + D.itemsIn(c.id).length + ')</option>'; });
-    $('catSel').innerHTML = h;
-    if (selCat !== 'all' && selCat !== 'check' && !D.cat(selCat)) selCat = 'all';
-    if (selCat === 'check' && !n) selCat = 'all';
-    $('catSel').value = selCat;
+  /* ---------- menu home: the categories ---------- */
+  function paintMenu() {
+    var gs = D.groupNames(), loose = M.categories.filter(function (c) { return !c.group; }), empty = !gs.length && !loose.length, h = '';
+    $('hello').hidden = !empty; $('searchBox').hidden = empty; $('addGrp').hidden = empty; $('pubBox').hidden = empty;
+    if (!$('qSearch').value.trim()) $('results').innerHTML = '';
+    gs.forEach(function (n, i) {
+      var inf = D.groupInfo(n), secs = sectionsOf(n);
+      h += '<div class="gwrap"><div class="movers"><button class="small-btn" data-gup="' + i + '" aria-label="Move ' + esc(n) + ' up"' + (i === 0 ? ' disabled' : '') + '>&uarr;</button><button class="small-btn" data-gdn="' + i + '" aria-label="Move ' + esc(n) + ' down"' + (i === gs.length - 1 ? ' disabled' : '') + '>&darr;</button></div>' +
+        '<button class="gcard" data-g="' + i + '"><span class="ico">' + ICON[inf.kind] + '</span><span class="what"><b>' + esc(n) + '</b><span class="s">' + KIND[inf.kind] + ' · ' + plural(secs.length, 'section', 'sections') + ' · ' + plural(itemCount(secs), 'item', 'items') +
+        (inf.kitchen ? '<span class="tag k">Kitchen</span>' : '') + '</span></span><i>&#8250;</i></button></div>';
+    });
+    if (loose.length) h += '<div class="gwrap"><button class="gcard" data-g="-1"><span class="ico">' + ICON.other + '</span><span class="what"><b>No category</b><span class="s">' + plural(loose.length, 'section', 'sections') + ' · ' + plural(itemCount(loose), 'item', 'items') + '. Give them a category.</span></span><i>&#8250;</i></button></div>';
+    $('grpList').innerHTML = h;
+    var chk = M.items.filter(function (i) { return i.check; }).length;
+    if (chk && !$('qSearch').value.trim()) $('results').innerHTML = '<div class="addon-peek"><button class="text-btn" data-find="check" type="button">' + plural(chk, 'price needs', 'prices need') + ' checking. Show them.</button></div>';
   }
-  $('catSel').onchange = function () { selCat = $('catSel').value; paintItems(); };
-  function paintItems() {
-    paintSel();
-    var list = selCat === 'all' ? M.items : selCat === 'check' ? M.items.filter(function (i) { return i.check; }) : D.itemsIn(selCat);
-    var h = '', sortable = selCat !== 'all' && selCat !== 'check' && list.length > 1;     // inside one section the order can be changed
-    list.forEach(function (it, i) {
+  $('hello').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-quick]'); if (!b) return;
+    var p = b.getAttribute('data-quick').split('|'); newGroup(p[0], p[1]);
+  });
+  $('addGrp').onclick = function () { newGroup('', 'drink'); };
+  $('grpList').addEventListener('click', function (e) {
+    var up = e.target.closest('button[data-gup]'), dn = e.target.closest('button[data-gdn]'), g = e.target.closest('button[data-g]');
+    if (up || dn) {
+      var gs = D.groupNames(), i = +(up || dn).getAttribute(up ? 'data-gup' : 'data-gdn'), j = up ? i - 1 : i + 1; if (!gs[j]) return;
+      var t = gs[i]; gs[i] = gs[j]; gs[j] = t; M.groups = gs; persist(); paintMenu(); return;
+    }
+    if (g) { var n = +g.getAttribute('data-g'); if (n < 0) openGroup('', false); else openGroup(D.groupNames()[n], false); }
+  });
+  // search all items, or the ones whose price needs checking
+  function results(list, title) {
+    var h = '<div class="grp-title">' + esc(title) + '</div>';
+    list.slice(0, 40).forEach(function (it) {
       var c = D.cat(it.cat);
-      h += '<' + (sortable ? 'div' : 'button') + ' class="prow" data-id="' + esc(it.id) + '"><div class="what"><b>' + esc(it.name) +
-        (it.best ? '<span class="badge best">Best</span>' : '') + (D.isOut(it) ? '<span class="badge">Out of stock</span>' : '') +
-        (it.check ? '<span class="badge warn">Check price</span>' : '') + '</b><span class="s">' +
-        esc((it.desc ? it.desc + ' · ' : '') + (selCat === 'all' || selCat === 'check' ? (c ? c.name : 'No section') : '')) + '</span></div><div class="r num">' +
-        D.priceText(it) + '</div>' +
-        (sortable ? '<div class="movers"><button class="small-btn" data-iup="' + i + '" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>&uarr;</button><button class="small-btn" data-idn="' + i + '" aria-label="Move down"' + (i === list.length - 1 ? ' disabled' : '') + '>&darr;</button></div>' : '') +
-        '</' + (sortable ? 'div' : 'button') + '>';
+      h += '<button class="prow" data-id="' + esc(it.id) + '"><div class="what"><b>' + esc(it.name) + (it.check ? '<span class="badge warn">Check price</span>' : '') + '</b><span class="s">' + esc((c ? (c.group ? c.group + ' › ' : '') + c.name : 'No section')) + '</span></div><div class="r num">' + D.priceText(it) + '</div></button>';
     });
-    $('itemList').innerHTML = h || '<div class="empty">No items here yet.</div>';
+    $('results').innerHTML = list.length ? h : '<div class="empty">Nothing found.</div>';
   }
-  $('itemList').addEventListener('click', function (e) {
-    var up = e.target.closest('button[data-iup]'), dn = e.target.closest('button[data-idn]');
-    if (up || dn) {                                  // swap with the neighbour in the same section; the order here is the order in the point of sale
-      var list = D.itemsIn(selCat), i = +(up || dn).getAttribute(up ? 'data-iup' : 'data-idn'), j = up ? i - 1 : i + 1;
-      if (!list[i] || !list[j]) return;
-      var ai = M.items.indexOf(list[i]), bi = M.items.indexOf(list[j]), t = M.items[ai]; M.items[ai] = M.items[bi]; M.items[bi] = t;
-      persist(); paintItems(); return;
-    }
-    var b = e.target.closest('[data-id]'); if (b) openItem(b.getAttribute('data-id'));
+  $('qSearch').addEventListener('input', function () {
+    var q = this.value.trim().toLowerCase(); if (!q) { paintMenu(); return; }
+    results(M.items.filter(function (i) { return (i.name + ' ' + (i.desc || '')).toLowerCase().indexOf(q) !== -1; }), 'Items found');
   });
-  $('addItem').onclick = function () { openItem(null); };
+  $('results').addEventListener('click', function (e) {
+    var f = e.target.closest('[data-find]'); if (f) { results(M.items.filter(function (i) { return i.check; }), 'Prices to check'); return; }
+    var b = e.target.closest('[data-id]'); if (b) { itemBack = 'menu'; openItem(b.getAttribute('data-id'), null); }
+  });
 
-  var ed = null, isNew = false;
-  function blankOptions(catId) {
-    var c = D.cat(catId), sizes = (c && c.sizes && c.sizes.length) ? c.sizes : ['Regular'];
-    return sizes.map(function (s) { return { label: s, price: '' }; });
+  /* ---------- a category ---------- */
+  var gEd = null, gNew = false, gOld = '';
+  function newGroup(name, kind) {
+    gEd = { name: name, kind: kind, kitchen: kind === 'food' }; gNew = true; gOld = ''; curGroup = null; paintGroup();
   }
-  function openItem(id) {
-    if (id) { ed = D.clone(D.item(id)); isNew = false; }
-    else {
-      if (!M.categories.length) { D.toast('Add a section first'); return; }
-      var cid = D.cat(selCat) ? selCat : M.categories[0].id;
-      ed = { id: D.uid('item'), cat: cid, name: '', desc: '', best: false, soldOut: false, check: false, note: '', options: blankOptions(cid) };
-      isNew = true;
-    }
-    $('itemTitle').textContent = isNew ? 'Add item' : 'Edit item';
-    $('iName').value = ed.name; $('iDesc').value = ed.desc || '';
-    $('iCat').innerHTML = M.categories.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
-    $('iCat').value = ed.cat;
-    $('iBest').checked = !!ed.best; $('iSold').checked = D.isOut(ed); $('iCheck').checked = !!ed.check; $('iNote').value = ed.note || '';
-    $('delItem').style.display = isNew ? 'none' : '';
-    paintOpts(); show('item');
+  function openGroup(name, keep) {
+    if (!keep || !gEd || gNew) { var inf = D.groupInfo(name); gEd = { name: name, kind: inf.kind, kitchen: inf.kitchen }; }
+    gNew = false; gOld = name; curGroup = name; paintGroup();
   }
-  function paintOpts() {
-    $('optRows').innerHTML = ed.options.map(function (o, i) {
-      return '<div class="mini-row"><input autocomplete="off" class="field o-l" type="text" maxlength="40" placeholder="Size or version" value="' + esc(o.label) + '" aria-label="Size name">' +
-        '<input autocomplete="off" class="field n o-p num" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Price" value="' + esc(o.price) + '" aria-label="Price">' +
-        '<button class="x" data-rm="' + i + '" aria-label="Remove size">&times;</button></div>';
-    }).join('');
+  function paintGroup() {
+    $('groupTitle').textContent = gNew ? 'Add category' : (gOld || 'No category');
+    $('gName').value = gEd.name; $('gName').disabled = !gNew && gOld === '';
+    document.querySelectorAll('#gKind button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-k') === gEd.kind); });
+    $('gKitchen').checked = !!gEd.kitchen;
+    $('gKitchenNote').textContent = gEd.kind === 'drink' ? 'Drinks use cups and lids, so each size can name its lid. Drinks are usually made at the bar, not the kitchen.' : gEd.kind === 'food' ? 'Food goes to the kitchen screen when this is on. The receipt and the order list keep it under its own heading.' : 'Pastries and other items. Turn the kitchen on only if the kitchen prepares them.';
+    $('gSecWrap').hidden = gNew; $('delGroup').style.display = gNew || gOld === '' ? 'none' : '';
+    $('saveGroup').style.display = !gNew && gOld === '' ? 'none' : '';
+    $('gKind').style.display = !gNew && gOld === '' ? 'none' : '';
+    paintCats(); show('group');
   }
-  function readOpts() {
-    var rows = $('optRows').querySelectorAll('.mini-row'), out = [];
-    rows.forEach(function (r) { out.push({ label: r.querySelector('.o-l').value.trim(), price: r.querySelector('.o-p').value }); });
-    return out;
-  }
-  $('optRows').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-rm]'); if (!b) return;
-    ed.options = readOpts(); ed.options.splice(+b.getAttribute('data-rm'), 1); paintOpts();
+  $('gKind').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-k]'); if (!b) return;
+    var was = gEd.kind; gEd.kind = b.getAttribute('data-k');
+    if (gEd.kitchen === (was === 'food')) gEd.kitchen = gEd.kind === 'food';       // the kitchen switch follows the kind until you set it yourself
+    gEd.name = $('gName').value; $('gKitchen').checked = !!gEd.kitchen;
+    document.querySelectorAll('#gKind button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('gKitchenNote').textContent = gEd.kind === 'drink' ? 'Drinks use cups and lids, so each size can name its lid. Drinks are usually made at the bar, not the kitchen.' : gEd.kind === 'food' ? 'Food goes to the kitchen screen when this is on. The receipt and the order list keep it under its own heading.' : 'Pastries and other items. Turn the kitchen on only if the kitchen prepares them.';
   });
-  $('addOpt').onclick = function () { ed.options = readOpts(); ed.options.push({ label: '', price: '' }); paintOpts(); };
-  $('iCat').onchange = function () {
-    var cur = readOpts(), untouched = cur.every(function (o) { return o.price === ''; });
-    ed.cat = $('iCat').value;
-    if (isNew && untouched) { ed.options = blankOptions(ed.cat); paintOpts(); }
-  };
-  $('saveItem').onclick = function () {
-    var name = $('iName').value.trim();
-    if (!name) { D.toast('Enter a name'); $('iName').focus(); return; }
-    var opts = readOpts().filter(function (o) { return o.price !== '' || o.label; }), clean = [];
-    for (var i = 0; i < opts.length; i++) {
-      var p = num(opts[i].price);
-      if (p === null || p < 0) { D.toast('Enter a price for every size'); return; }
-      clean.push({ label: opts[i].label || (opts.length === 1 ? 'Regular' : 'Size ' + (i + 1)), price: p });
+  $('gKitchen').onchange = function () { gEd.kitchen = this.checked; };
+  $('saveGroup').onclick = function () {
+    var nu = $('gName').value.trim().slice(0, 30);
+    if (!nu) { D.toast('Enter a name'); $('gName').focus(); return; }
+    var gs = D.groupNames(), clash = gs.some(function (x) { return x.toLowerCase() === nu.toLowerCase() && x.toLowerCase() !== gOld.toLowerCase(); });
+    if (clash) { D.toast('There is already a category called ' + nu); return; }
+    if (gNew) { gs.push(nu); M.groups = gs; }
+    else if (nu !== gOld) {
+      M.categories.forEach(function (c) { if ((c.group || '').toLowerCase() === gOld.toLowerCase()) c.group = nu; });      // every section in it follows
+      D.renameGroupInfo(gOld, nu); M.groups = gs.map(function (x) { return x.toLowerCase() === gOld.toLowerCase() ? nu : x; });
     }
-    if (!clean.length) { D.toast('Add at least one price'); return; }
-    ed.name = name; ed.desc = $('iDesc').value.trim(); ed.cat = $('iCat').value; ed.options = clean;
-    var wasOut = D.isOut(D.item(ed.id) || { id: ed.id });
-    ed.best = $('iBest').checked; ed.soldOut = $('iSold').checked; ed.check = $('iCheck').checked; ed.note = $('iNote').value.trim();
-    var idx = -1; M.items.forEach(function (x, n) { if (x.id === ed.id) idx = n; });
-    if (idx === -1) M.items.push(ed); else M.items[idx] = ed;
-    if (ed.soldOut !== wasOut && !D.setOut(ed.id, ed.soldOut)) D.toast('Could not save the out of stock setting.');     // the same list the POS Out of stock button uses
-    persist('Saved'); selCat = ed.cat; show('items');
+    D.setGroupInfo(nu, gEd.kind, $('gKitchen').checked); persist(gNew ? 'Category added' : 'Saved');
+    if (gNew) { D.toast('Category added. Now add a section.'); openGroup(nu, false); } else show('menu');
   };
-  $('delItem').onclick = function () {
-    if (!confirm('Delete "' + ed.name + '"?')) return;
-    D.markGone(ed.id);
-    M.items = M.items.filter(function (x) { return x.id !== ed.id; });
-    D.getMenu().items = M.items; persist('Deleted'); show('items');
+  $('delGroup').onclick = function () {
+    var n = gOld, used = sectionsOf(n);
+    if (!confirm('Delete the category "' + n + '"?' + (used.length ? ' Its ' + plural(used.length, 'section', 'sections') + ' will have no category. The items stay.' : ''))) return;
+    used.forEach(function (c) { c.group = ''; });
+    M.groups = D.groupNames().filter(function (x) { return x !== n; }); D.dropGroupInfo(n); persist('Deleted'); show('menu');
   };
 
-  /* ---------- sections ---------- */
+  /* ---------- sections of a category ---------- */
   function paintCats() {
-    var h = '';
-    M.categories.forEach(function (c, i) {
-      h += '<div class="prow" data-id="' + esc(c.id) + '"><div class="what"><b>' + esc(c.name) + '</b><span class="s">' + esc((c.group || '') + ' · ' + D.itemsIn(c.id).length + ' items') +
-        '</span></div><div class="movers"><button class="small-btn" data-up="' + i + '" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>&uarr;</button>' +
-        '<button class="small-btn" data-down="' + i + '" aria-label="Move down"' + (i === M.categories.length - 1 ? ' disabled' : '') + '>&darr;</button></div></div>';
+    var list = sectionsOf(gOld), h = '';
+    if (gOld === '') list = M.categories.filter(function (c) { return !c.group; });
+    list.forEach(function (c, i) {
+      h += '<div class="gwrap"><button class="gcard" data-id="' + esc(c.id) + '"><span class="what"><b>' + esc(c.name) + '</b><span class="s">' + plural(D.itemsIn(c.id).length, 'item', 'items') + (c.note ? ' · ' + esc(c.note) : '') + '</span></span><i>&#8250;</i></button>' +
+        '<div class="movers"><button class="small-btn" data-up="' + esc(c.id) + '" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>&uarr;</button><button class="small-btn" data-down="' + esc(c.id) + '" aria-label="Move down"' + (i === list.length - 1 ? ' disabled' : '') + '>&darr;</button></div></div>';
     });
-    $('catList').innerHTML = h || '<div class="empty">No sections yet. Add one to start building the menu.</div>';
+    $('catList').innerHTML = h || '<div class="empty">No sections yet. A section groups items, for example Hot coffee or Rice meals.</div>';
   }
   $('catList').addEventListener('click', function (e) {
     var up = e.target.closest('button[data-up]'), dn = e.target.closest('button[data-down]');
-    if (up || dn) {
-      var i = +(up || dn).getAttribute(up ? 'data-up' : 'data-down'), j = up ? i - 1 : i + 1;
-      var t = M.categories[i]; M.categories[i] = M.categories[j]; M.categories[j] = t;
+    if (up || dn) {      // swap with the neighbour in the same category; the order here is the order of the buttons in the point of sale
+      var id = (up || dn).getAttribute(up ? 'data-up' : 'data-down'), list = gOld === '' ? M.categories.filter(function (c) { return !c.group; }) : sectionsOf(gOld);
+      var i = -1; list.forEach(function (c, n) { if (c.id === id) i = n; });
+      var j = up ? i - 1 : i + 1; if (!list[i] || !list[j]) return;
+      var ai = M.categories.indexOf(list[i]), bi = M.categories.indexOf(list[j]), t = M.categories[ai]; M.categories[ai] = M.categories[bi]; M.categories[bi] = t;
       persist(); paintCats(); return;
     }
-    var r = e.target.closest('[data-id]'); if (r) openCat(r.getAttribute('data-id'));
+    var r = e.target.closest('button[data-id]'); if (r) openCat(r.getAttribute('data-id'), false);
   });
-  $('addCat').onclick = function () { openCat(null); };
-  $('cGroup').onchange = function () { var n = this.value === '__new'; $('cGroupNewRow').style.display = n ? '' : 'none'; if (n) $('cGroupNew').focus(); };
+  $('addCat').onclick = function () { openCat(null, false); };
 
-  /* ---------- categories (Drinks, Food, Pastries...): add, rename, delete, reorder ---------- */
-  function usedBy(name) { return M.categories.filter(function (c) { return (c.group || '').toLowerCase() === name.toLowerCase(); }); }
-  function paintGrps() {
-    var gs = D.groupNames(), h = '';
-    gs.forEach(function (n, i) {
-      var k = usedBy(n).length;
-      h += '<div class="og-card" data-i="' + i + '"><div class="mini-row"><input autocomplete="off" class="field gname" type="text" maxlength="30" value="' + esc(n) + '" aria-label="Category name">' +
-        '<div class="movers"><button class="small-btn" data-gup="' + i + '" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>&uarr;</button><button class="small-btn" data-gdn="' + i + '" aria-label="Move down"' + (i === gs.length - 1 ? ' disabled' : '') + '>&darr;</button>' +
-        '<button class="x" type="button" data-grm="' + i + '" aria-label="Remove category">&times;</button></div></div><div class="sub-note" style="margin:6px 0 0">' + k + (k === 1 ? ' section' : ' sections') + '</div></div>';
-    });
-    $('grpList').innerHTML = h || '<div class="empty">No categories yet. Add one, or type one when you add a section.</div>';
-  }
-  $('addGrp').onclick = function () {
-    var gs = D.groupNames(), n = 'New category', k = 2; while (gs.some(function (x) { return x.toLowerCase() === n.toLowerCase(); })) n = 'New category ' + k++;
-    M.groups = gs.concat(n); persist(); paintGrps();
-    var ins = $('grpList').querySelectorAll('.gname'), last = ins[ins.length - 1]; if (last) { last.focus(); last.select(); }
-  };
-  $('grpList').addEventListener('change', function (e) {
-    var inp = e.target.closest('.gname'); if (!inp) return;
-    var i = +inp.closest('[data-i]').getAttribute('data-i'), gs = D.groupNames(), old = gs[i], nu = inp.value.trim().slice(0, 30);
-    if (!nu) { inp.value = old; return; }
-    if (gs.some(function (x, j) { return j !== i && x.toLowerCase() === nu.toLowerCase(); })) { D.toast('There is already a category called ' + nu); inp.value = old; return; }
-    M.categories.forEach(function (c) { if ((c.group || '').toLowerCase() === old.toLowerCase()) c.group = nu; });      // every section in it follows
-    gs[i] = nu; M.groups = gs; persist('Renamed'); paintGrps(); paintCats();
-  });
-  $('grpList').addEventListener('click', function (e) {
-    var up = e.target.closest('button[data-gup]'), dn = e.target.closest('button[data-gdn]'), rm = e.target.closest('button[data-grm]'), gs = D.groupNames();
-    if (up || dn) {
-      var i = +(up || dn).getAttribute(up ? 'data-gup' : 'data-gdn'), j = up ? i - 1 : i + 1; if (!gs[j]) return;
-      var t = gs[i]; gs[i] = gs[j]; gs[j] = t; M.groups = gs; persist(); paintGrps(); return;
-    }
-    if (rm) {
-      var n = gs[+rm.getAttribute('data-grm')], used = usedBy(n);
-      if (!confirm('Remove the category "' + n + '"?' + (used.length ? ' Its ' + used.length + (used.length === 1 ? ' section' : ' sections') + ' will have no category and will be listed under Other. The items stay.' : ''))) return;
-      used.forEach(function (c) { c.group = ''; });
-      M.groups = gs.filter(function (x) { return x !== n; }); persist('Removed'); paintGrps(); paintCats();
-    }
-  });
+  /* ---------- a section: its settings and its items ---------- */
   var cEd = null, cNew = false;
-  function openCat(id) {
-    if (id) { cEd = D.clone(D.cat(id)); cNew = false; }
-    else { cEd = { id: D.uid('cat'), name: '', group: '', note: '', sizes: [], optionGroups: [] }; cNew = true; }
+  function openCat(id, keep) {
+    if (id && !(keep && cEd && !cNew && cEd.id === id)) { cEd = D.clone(D.cat(id)); cNew = false; }
+    else if (!id) { cEd = { id: D.uid('cat'), name: '', group: gOld || '', note: '', sizes: [], optionGroups: [] }; cNew = true; }
+    if (!cEd) return;
+    curCat = cNew ? null : cEd.id;
     if (!Array.isArray(cEd.optionGroups)) cEd.optionGroups = [];
-    var gl = '<option value="">No category (listed under Other)</option>';
+    var gl = '<option value="">No category</option>';
     D.groupNames().forEach(function (n) { gl += '<option value="' + esc(n) + '">' + esc(n) + '</option>'; });
-    $('cGroup').innerHTML = gl + '<option value="__new">+ New category...</option>'; $('cGroupNewRow').style.display = 'none'; $('cGroupNew').value = '';
-    $('catTitle').textContent = cNew ? 'Add section' : 'Edit section';
+    $('cGroup').innerHTML = gl;
+    $('catTitle').textContent = cNew ? 'Add section' : (cEd.name || 'Section');
     $('cName').value = cEd.name; $('cGroup').value = cEd.group || ''; $('cNote').value = cEd.note || ''; $('cSizes').value = (cEd.sizes || []).join(', ');
-    $('cLid').value = cEd.lid || (/food/i.test(cEd.group || '') ? 'none' : /blend|frappe/i.test((cEd.name || '') + ' ' + (cEd.note || '')) ? 'dome' : 'flat');
+    var kind = cEd.group ? D.groupInfo(cEd.group).kind : 'other';
+    $('cLid').value = cEd.lid || (kind !== 'drink' ? 'none' : /blend|frappe/i.test((cEd.name || '') + ' ' + (cEd.note || '')) ? 'dome' : 'flat');
+    $('catCrumb').innerHTML = cEd.group ? '<b>' + esc(cEd.group) + '</b> › section' : '';
     $('delCat').style.display = cNew ? 'none' : '';
-    paintOgs(); show('cat');
+    $('itemsWrap').hidden = cNew;
+    paintSecKind(); paintOgs(); paintItems(); show('cat');
   }
-  /* option groups: choices asked on every item of the section (Type: Hot or Iced, Lid: Flat or Dome...) */
+  function paintSecKind() {
+    var k = $('cGroup').value ? D.groupInfo($('cGroup').value).kind : 'other';
+    $('cLidRow').hidden = k !== 'drink'; $('cSizesBlock').hidden = k === 'food';
+  }
+  $('cGroup').onchange = paintSecKind;
+  /* option groups: choices asked on every item of the section (Type: Hot or Iced...) */
   function paintOgs() {
     $('ogRows').innerHTML = cEd.optionGroups.map(function (g, i) {
-      return '<div class="og-card" data-i="' + i + '"><div class="mini-row"><input autocomplete="off" class="field og-n" type="text" maxlength="30" placeholder="Name, for example Type" value="' + esc(g.name) + '" aria-label="Option group name">' +
-        '<button class="x" type="button" data-ogrm="' + i + '" aria-label="Remove option group">&times;</button></div>' +
+      return '<div class="og-card" data-i="' + i + '"><div class="mini-row"><input autocomplete="off" class="field og-n" type="text" maxlength="30" placeholder="Name, for example Type" value="' + esc(g.name) + '" aria-label="Choice group name">' +
+        '<button class="x" type="button" data-ogrm="' + i + '" aria-label="Remove choices">&times;</button></div>' +
         '<input autocomplete="off" class="field og-c" type="text" maxlength="200" placeholder="Choices, separated by commas: Hot, Iced" value="' + esc((g.choices || []).join(', ')) + '" aria-label="Choices">' +
         '<label class="check"><input type="checkbox" class="og-r"' + (g.req === false ? '' : ' checked') + '> Required (the first choice is picked to start)</label></div>';
     }).join('');
@@ -374,56 +418,176 @@
   $('saveCat').onclick = function () {
     var name = $('cName').value.trim();
     if (!name) { D.toast('Enter a name'); $('cName').focus(); return; }
-    var gv = $('cGroup').value;
-    if (gv === '__new') {
-      gv = $('cGroupNew').value.trim().slice(0, 30);
-      if (!gv) { D.toast('Type the new category'); $('cGroupNew').focus(); return; }
-      var have = D.groupNames().filter(function (n) { return n.toLowerCase() === gv.toLowerCase(); })[0]; if (have) gv = have;
-    }
-    cEd.name = name; cEd.group = gv; cEd.note = $('cNote').value.trim();
-    cEd.lid = $('cLid').value;
+    cEd.name = name; cEd.group = $('cGroup').value; cEd.note = $('cNote').value.trim();
+    cEd.lid = $('cLidRow').hidden ? 'none' : $('cLid').value;
     var ogs = readOgs().filter(function (g) { return g.name || g.choices.length; });
     for (var gi = 0; gi < ogs.length; gi++) {
-      if (!ogs[gi].name) { D.toast('Give every option group a name'); return; }
+      if (!ogs[gi].name) { D.toast('Give every choice group a name'); return; }
       if (!ogs[gi].choices.length) { D.toast('Add at least one choice to ' + ogs[gi].name); return; }
     }
     cEd.optionGroups = ogs;
     cEd.sizes = $('cSizes').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
     var idx = -1; M.categories.forEach(function (x, n) { if (x.id === cEd.id) idx = n; });
     if (idx === -1) M.categories.push(cEd); else M.categories[idx] = cEd;
-    persist('Saved'); show('cats');
+    gOld = cEd.group || ''; if (gEd) gEd.name = gOld;
+    persist('Saved');
+    if (cNew) { cNew = false; D.toast('Section added. Now add items.'); openCat(cEd.id, true); } else openGroup(gOld, true);
   };
   $('delCat').onclick = function () {
     var n = D.itemsIn(cEd.id).length;
-    if (!confirm('Delete "' + cEd.name + '"' + (n ? ' and its ' + n + ' items' : '') + '?')) return;
+    if (!confirm('Delete "' + cEd.name + '"' + (n ? ' and its ' + plural(n, 'item', 'items') : '') + '?')) return;
     D.markGone(cEd.id); M.items.forEach(function (i) { if (i.cat === cEd.id) D.markGone(i.id); });
     M.categories = M.categories.filter(function (c) { return c.id !== cEd.id; });
     M.items = M.items.filter(function (i) { return i.cat !== cEd.id; });
     M.addonGroups.forEach(function (g) { g.cats = (g.cats || []).filter(function (c) { return c !== cEd.id; }); });
     D.getMenu().categories = M.categories; D.getMenu().items = M.items;
-    persist('Deleted'); show('cats');
+    persist('Deleted'); openGroup(cEd.group || '', true);
+  };
+
+  /* ---------- items of a section ---------- */
+  function paintItems() {
+    var list = D.itemsIn(cEd.id), h = '';
+    list.forEach(function (it, i) {
+      h += '<div class="gwrap"><button class="gcard" data-id="' + esc(it.id) + '"><span class="what"><b>' + esc(it.name) + (it.best ? '<span class="badge best">Best</span>' : '') + (D.isOut(it) ? '<span class="badge">Out of stock</span>' : '') + (it.check ? '<span class="badge warn">Check price</span>' : '') + '</b><span class="s">' +
+        esc((it.desc ? it.desc + ' · ' : '') + plural((it.options || []).length, 'size or version', 'sizes or versions')) + ' · <span class="num">' + D.priceText(it) + '</span></span></span><i>&#8250;</i></button>' +
+        '<div class="movers"><button class="small-btn" data-iup="' + i + '" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>&uarr;</button><button class="small-btn" data-idn="' + i + '" aria-label="Move down"' + (i === list.length - 1 ? ' disabled' : '') + '>&darr;</button></div></div>';
+    });
+    $('itemList').innerHTML = h || '<div class="empty">No items yet. Add the first one.</div>';
+  }
+  $('itemList').addEventListener('click', function (e) {
+    var up = e.target.closest('button[data-iup]'), dn = e.target.closest('button[data-idn]');
+    if (up || dn) {                                  // swap with the neighbour in the same section; the order here is the order in the point of sale
+      var list = D.itemsIn(cEd.id), i = +(up || dn).getAttribute(up ? 'data-iup' : 'data-idn'), j = up ? i - 1 : i + 1;
+      if (!list[i] || !list[j]) return;
+      var ai = M.items.indexOf(list[i]), bi = M.items.indexOf(list[j]), t = M.items[ai]; M.items[ai] = M.items[bi]; M.items[bi] = t;
+      persist(); paintItems(); return;
+    }
+    var b = e.target.closest('button[data-id]'); if (b) { itemBack = 'cat'; openItem(b.getAttribute('data-id'), null); }
+  });
+  $('addItem').onclick = function () { itemBack = 'cat'; openItem(null, curCat); };
+
+  /* ---------- one item: its sizes, types or flavors, prices and lids ---------- */
+  var ed = null, isNew = false;
+  function edKind() { return kindOfSection(D.cat(ed.cat)); }
+  function blankOptions(catId) {
+    var c = D.cat(catId), sizes = (c && c.sizes && c.sizes.length) ? c.sizes : ['Regular'];
+    return sizes.map(function (s) { return { label: s, price: '' }; });
+  }
+  function openItem(id, secId) {
+    if (id) { ed = D.clone(D.item(id)); isNew = false; }
+    else { ed = { id: D.uid('item'), cat: secId, name: '', desc: '', best: false, soldOut: false, check: false, note: '', options: blankOptions(secId) }; isNew = true; }
+    if (!D.cat(ed.cat) && M.categories.length) ed.cat = M.categories[0].id;
+    if (itemBack === 'cat') curCat = ed.cat;
+    var c = D.cat(ed.cat);
+    $('itemTitle').textContent = isNew ? 'Add item' : 'Edit item';
+    $('itemCrumb').innerHTML = c ? '<b>' + esc(c.group ? c.group + ' › ' : '') + esc(c.name) + '</b>' : '';
+    $('iName').value = ed.name; $('iDesc').value = ed.desc || '';
+    var h = '', last = null;
+    M.categories.forEach(function (s) {
+      if (s.group !== last) { if (last !== null) h += '</optgroup>'; last = s.group; h += '<optgroup label="' + esc(s.group || 'No category') + '">'; }
+      h += '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>';
+    });
+    $('iCat').innerHTML = h + (last !== null ? '</optgroup>' : ''); $('iCat').value = ed.cat;
+    $('iBest').checked = !!ed.best; $('iSold').checked = D.isOut(ed); $('iCheck').checked = !!ed.check; $('iNote').value = ed.note || '';
+    $('delItem').style.display = isNew ? 'none' : '';
+    paintOpts(); show('item');
+  }
+  function paintOpts() {
+    var k = edKind(), drink = k === 'drink';
+    $('optHead').textContent = drink ? 'Sizes, prices and lids' : k === 'food' ? 'Types, flavors and prices' : 'Versions and prices';
+    $('optHelp').textContent = drink ? 'One row for each size. Write the oz, like 16 oz iced or 12 oz hot, so the cup is counted. Pick the lid for each size.' : k === 'food' ? 'One row for each type or flavor, for example Regular, Spicy or With rice. Each has its own price.' : 'One row for each version or size. Each has its own price.';
+    $('addOpt').textContent = drink ? '+ Add size' : '+ Add type or flavor';
+    $('optRows').innerHTML = ed.options.map(function (o, i) {
+      return '<div class="vrow"><input autocomplete="off" class="field o-l" type="text" maxlength="40" placeholder="' + (drink ? '16 oz iced' : 'Name') + '" value="' + esc(o.label) + '" aria-label="Name">' +
+        '<input autocomplete="off" class="field n o-p num" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Price" value="' + esc(o.price) + '" aria-label="Price">' +
+        '<button class="x" data-rm="' + i + '" aria-label="Remove" type="button">&times;</button>' +
+        (drink ? '<select class="lidsel o-lid" aria-label="Lid"><option value="">Lid: automatic</option><option value="flat"' + (o.lid === 'flat' ? ' selected' : '') + '>Flat lid</option><option value="dome"' + (o.lid === 'dome' ? ' selected' : '') + '>Dome lid</option><option value="black"' + (o.lid === 'black' ? ' selected' : '') + '>Black lid (hot)</option><option value="none"' + (o.lid === 'none' ? ' selected' : '') + '>No lid</option></select>' : '') +
+        '</div><div class="vsep"></div>';
+    }).join('');
+    paintPeek();
+  }
+  function paintPeek() {
+    var gs = D.addonsFor(ed.cat).filter(function (g) { return g.items && g.items.length; });
+    $('addonPeek').innerHTML = gs.length ? gs.map(function (g) { return '<b>' + esc(g.name) + '</b>: ' + esc(g.items.map(function (a) { return a.name; }).join(', ')); }).join('<br>') + '<br>Set these on the Add-ons tab.' : 'No add-ons are offered on this section yet. Add them on the Add-ons tab.';
+  }
+  function readOpts() {
+    var out = [];
+    $('optRows').querySelectorAll('.vrow').forEach(function (r) {
+      var lid = r.querySelector('.o-lid'), o = { label: r.querySelector('.o-l').value.trim(), price: r.querySelector('.o-p').value };
+      if (lid && lid.value) o.lid = lid.value; out.push(o);
+    });
+    return out;
+  }
+  $('optRows').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-rm]'); if (!b) return;
+    ed.options = readOpts(); ed.options.splice(+b.getAttribute('data-rm'), 1); paintOpts();
+  });
+  $('addOpt').onclick = function () { ed.options = readOpts(); ed.options.push({ label: '', price: '' }); paintOpts(); var n = $('optRows').querySelectorAll('.o-l'); if (n.length) n[n.length - 1].focus(); };
+  $('iCat').onchange = function () {
+    var cur = readOpts(), untouched = cur.every(function (o) { return o.price === ''; });
+    ed.options = cur; ed.cat = $('iCat').value;
+    if (isNew && untouched) ed.options = blankOptions(ed.cat);
+    paintOpts();
+  };
+  $('saveItem').onclick = function () {
+    var name = $('iName').value.trim();
+    if (!name) { D.toast('Enter a name'); $('iName').focus(); return; }
+    var opts = readOpts().filter(function (o) { return o.price !== '' || o.label; }), clean = [];
+    for (var i = 0; i < opts.length; i++) {
+      var p = num(opts[i].price);
+      if (p === null || p < 0) { D.toast('Enter a price for every row'); return; }
+      var row = { label: opts[i].label || (opts.length === 1 ? 'Regular' : 'Size ' + (i + 1)), price: p };
+      if (opts[i].lid) row.lid = opts[i].lid; clean.push(row);
+    }
+    if (!clean.length) { D.toast('Add at least one price'); return; }
+    ed.name = name; ed.desc = $('iDesc').value.trim(); ed.cat = $('iCat').value; ed.options = clean;
+    var wasOut = D.isOut(D.item(ed.id) || { id: ed.id });
+    ed.best = $('iBest').checked; ed.soldOut = $('iSold').checked; ed.check = $('iCheck').checked; ed.note = $('iNote').value.trim();
+    var idx = -1; M.items.forEach(function (x, n) { if (x.id === ed.id) idx = n; });
+    if (idx === -1) M.items.push(ed); else M.items[idx] = ed;
+    if (ed.soldOut !== wasOut && !D.setOut(ed.id, ed.soldOut)) D.toast('Could not save the out of stock setting.');     // the same list the POS Out of stock button uses
+    persist('Saved');
+    if (itemBack === 'menu') { $('qSearch').value = ''; show('menu'); } else { curCat = ed.cat; openCat(ed.cat, false); }
+  };
+  $('delItem').onclick = function () {
+    if (!confirm('Delete "' + ed.name + '"?')) return;
+    D.markGone(ed.id);
+    M.items = M.items.filter(function (x) { return x.id !== ed.id; });
+    D.getMenu().items = M.items; persist('Deleted');
+    if (itemBack === 'menu') show('menu'); else openCat(ed.cat, false);
   };
 
   /* ---------- add-ons ---------- */
+  function destText(g) {
+    if (g.dest === 'kitchen') return 'Kitchen';
+    if (g.dest === 'bar') return 'Bar';
+    var cs = (g.cats || []).map(function (id) { return D.cat(id); }).filter(Boolean);
+    return cs.length && cs.every(function (c) { return c.group && D.groupInfo(c.group).kitchen; }) ? 'Kitchen' : 'Bar';
+  }
   function paintAddons() {
     var h = '';
     M.addonGroups.forEach(function (g) {
-      h += '<button class="prow" data-id="' + esc(g.id) + '"><div class="what"><b>' + esc(g.name) + '</b><span class="s">' +
-        (g.cats || []).length + ' sections · ' + (g.items || []).length + ' extras</span></div><i>&#8250;</i></button>';
+      h += '<button class="gcard" data-id="' + esc(g.id) + '"><span class="what"><b>' + esc(g.name) + '<span class="tag' + (destText(g) === 'Kitchen' ? ' k' : '') + '">' + destText(g) + '</span></b><span class="s">' +
+        plural((g.cats || []).length, 'section', 'sections') + ' · ' + plural((g.items || []).length, 'extra', 'extras') + '</span></span><i>&#8250;</i></button>';
     });
-    $('addonList').innerHTML = h || '<div class="empty">No add-on groups yet.</div>';
+    $('addonList').innerHTML = h || '<div class="empty">No add-on groups yet. Add one for extras like extra shot or extra rice.</div>';
   }
   $('addonList').addEventListener('click', function (e) { var b = e.target.closest('button[data-id]'); if (b) openAddon(b.getAttribute('data-id')); });
   $('addAddon').onclick = function () { openAddon(null); };
   var aEd = null, aNew = false;
+  function aDestNote() {
+    var d = $('aDest').value;
+    $('aDestNote').textContent = d === 'kitchen' ? 'These extras show on the kitchen screen when they are ordered, even by themselves.' : d === 'bar' ? 'These extras stay with the bar. The kitchen screen never shows them.' : 'The kitchen makes them when every section they are offered on goes to the kitchen.';
+  }
+  $('aDest').onchange = aDestNote;
   function openAddon(id) {
     if (id) { aEd = D.clone(M.addonGroups.filter(function (g) { return g.id === id; })[0]); aNew = false; }
-    else { aEd = { id: D.uid('grp'), name: '', cats: [], items: [] }; aNew = true; }
+    else { aEd = { id: D.uid('grp'), name: '', cats: [], items: [], dest: 'auto' }; aNew = true; }
     $('addonTitle').textContent = aNew ? 'Add group' : 'Edit group';
-    $('aName').value = aEd.name;
+    $('aName').value = aEd.name; $('aDest').value = aEd.dest || 'auto'; aDestNote();
     var lastGroup = null, h = '';
     M.categories.forEach(function (c) {
-      if (c.group !== lastGroup) { lastGroup = c.group; h += '<div class="grp-title">' + esc(c.group || 'Other') + '</div>'; }
+      if (c.group !== lastGroup) { lastGroup = c.group; h += '<div class="grp-title">' + esc(c.group || 'No category') + (c.group && D.groupInfo(c.group).kitchen ? '<span class="tag k">Kitchen</span>' : '') + '</div>'; }
       h += '<label class="check"><input type="checkbox" data-c="' + esc(c.id) + '"' + ((aEd.cats || []).indexOf(c.id) !== -1 ? ' checked' : '') + '> ' + esc(c.name) + '</label>';
     });
     $('aCats').innerHTML = h || '<div class="empty">Add sections first.</div>';
@@ -434,7 +598,7 @@
     $('aRows').innerHTML = (aEd.items || []).map(function (a, i) {
       return '<div class="mini-row" data-id="' + esc(a.id) + '" data-desc="' + esc(a.desc || '') + '"><input autocomplete="off" class="field a-n" type="text" maxlength="40" placeholder="Name" value="' + esc(a.name) + '" aria-label="Name">' +
         '<input autocomplete="off" class="field n a-p num" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Price" value="' + esc(a.price) + '" aria-label="Price">' +
-        '<button class="x" data-rm="' + i + '" aria-label="Remove">&times;</button></div>';
+        '<button class="x" data-rm="' + i + '" aria-label="Remove" type="button">&times;</button></div>';
     }).join('');
   }
   function readExtras() {
@@ -458,7 +622,7 @@
       if (!rows[i].name || p === null || p < 0) { D.toast('Each extra needs a name and a price'); return; }
       items.push({ id: rows[i].id, name: rows[i].name, desc: rows[i].desc, price: p });
     }
-    aEd.name = name; aEd.items = items;
+    aEd.name = name; aEd.items = items; aEd.dest = $('aDest').value;
     aEd.cats = [].slice.call($('aCats').querySelectorAll('input[data-c]')).filter(function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-c'); });
     var idx = -1; M.addonGroups.forEach(function (x, n) { if (x.id === aEd.id) idx = n; });
     if (idx === -1) M.addonGroups.push(aEd); else M.addonGroups[idx] = aEd;
@@ -472,7 +636,7 @@
   };
 
   /* ---------- data ---------- */
-  function paintData() { $('statMenu').textContent = M.categories.length + ' sections, ' + M.items.length + ' items, ' + M.addonGroups.length + ' add-on groups'; }
+  function paintData() { $('statMenu').textContent = plural(D.groupNames().length, 'category', 'categories') + ', ' + plural(M.categories.length, 'section', 'sections') + ', ' + plural(M.items.length, 'item', 'items') + ', ' + plural(M.addonGroups.length, 'add-on group', 'add-on groups'); }
   $('backup').onclick = function () { D.download('marina-bays-menu-' + D.todayPH() + '.json', JSON.stringify(M)); D.toast('Backup saved'); };
   $('restore').onclick = function () { $('file').click(); };
   $('file').onchange = function (e) {
@@ -483,7 +647,7 @@
         var data = JSON.parse(rd.result);
         if (!data || !Array.isArray(data.categories) || !Array.isArray(data.items)) throw 0;
         if (confirm('Replace the current menu with this backup (' + data.items.length + ' items)?')) {
-          D.setMenu(data); M = D.getMenu(); selCat = 'all'; paintData(); D.toast('Menu restored');
+          D.setMenu(data); M = D.getMenu(); paintData(); show('menu'); D.toast('Menu restored');
         }
       } catch (err) { alert('That file is not a menu backup.'); }
       $('file').value = '';
@@ -492,18 +656,18 @@
   };
   $('csv').onclick = function () {
     function q(s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; }
-    var lines = ['Section,Item,Description,Size,Price,Best seller,Out of stock,Notes'];
+    var lines = ['Category,Section,Item,Description,Size,Price,Lid,Best seller,Out of stock,Notes'];
     M.items.forEach(function (it) {
       var c = D.cat(it.cat);
-      it.options.forEach(function (o) { lines.push([q(c ? c.name : ''), q(it.name), q(it.desc), q(o.label), o.price, it.best ? 'yes' : '', D.isOut(it) ? 'yes' : '', q(it.note)].join(',')); });
+      it.options.forEach(function (o) { lines.push([q(c ? c.group : ''), q(c ? c.name : ''), q(it.name), q(it.desc), q(o.label), o.price, q(o.lid || ''), it.best ? 'yes' : '', D.isOut(it) ? 'yes' : '', q(it.note)].join(',')); });
     });
     D.download('marina-bays-menu.csv', lines.join('\n'), 'text/csv'); D.toast('CSV saved');
   };
   $('reset').onclick = function () {
-    if (confirm('Remove all menu changes on this device and go back to the starting menu?')) { M = D.resetMenu(); selCat = 'all'; paintData(); paintItems(); D.toast('Menu reset'); }
+    if (confirm('Remove all menu changes on this device and go back to the starting menu?')) { M = D.resetMenu(); paintData(); show('menu'); D.toast('Menu reset'); }
   };
 
-  paintItems();
+  paintMenu();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('../../sw.js').catch(function () {});
   }
@@ -546,8 +710,5 @@
   setInterval(paint, 2500); paint();
 })();
 </script>
-<style>
-  .pubbox { margin: 18px 16px 24px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-</style>
 </body>
 </html>

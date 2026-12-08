@@ -47,6 +47,24 @@
   footer { padding: 16px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
   @media (min-width: 720px) { main, .notice, nav, .search, footer { max-width: 760px; margin-left: auto; margin-right: auto; } .chip-table { margin-left: max(16px, calc(50% - 364px)); } }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  /* cafe look: cream paper, teal and brass, DM Serif Display and Montserrat (saved in shared/fonts, so it works offline) */
+  @font-face { font-family: "DM Serif Display"; font-weight: 400; font-display: swap; src: url(../../shared/fonts/dm-serif-display.woff2) format("woff2"); }
+  @font-face { font-family: "Montserrat"; font-weight: 100 900; font-display: swap; src: url(../../shared/fonts/montserrat.woff2) format("woff2"); }
+  :root { --harbor: #133f51; --brass: #d49a38; --soft: #f4efe4; --line: #ddd5c3; --serif: "DM Serif Display", Georgia, serif; }
+  body { font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4efe4; }
+  .top { background: #f4efe4; color: var(--harbor); border-bottom: 3px solid var(--brass); position: relative; overflow: hidden; }
+  .top::before { content: ""; position: absolute; right: -34px; top: -46px; width: 150px; height: 120px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 120'%3E%3Cpath d='M20 10C60-8 120-6 150 20V120C110 100 90 70 50 60S-10 40 20 10Z' fill='%23d49a38' fill-opacity='.9'/%3E%3C/svg%3E") no-repeat center / contain; pointer-events: none; }
+  .top > * { position: relative; }
+  .top img { border-radius: 0; mix-blend-mode: multiply; }
+  .top b { font-weight: 400; font-size: 24px; color: var(--harbor); }
+  .top span { color: #a8751d; font-style: normal; }
+  nav { background: #f4efe4; }
+  nav a { background: #fbf8f1; }
+  h2.grp { font-size: 22px; letter-spacing: 0; text-transform: none; color: var(--harbor); }
+  section h3 { font-weight: 400; font-size: 24px; }
+  section .tag { font-style: normal; }
+  .search input { border-radius: 14px; background: #fbf8f1; border-color: #cdc3ad; }
 </style>
 <script src="../../shared/js/firebase-config.js"></script>
 <script src="../../shared/js/menu-snapshot.js"></script>
