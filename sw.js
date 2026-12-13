@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. */
-var CACHE = 'mbc-v58';
+var CACHE = 'mbc-v67';
 /* Old page addresses (before the move into folders) and where they are now. Installed apps and bookmarks keep working. */
 var LEGACY = {
   "pos.html": "apps/pos/",
@@ -31,6 +31,9 @@ var FILES = [
   './apps/printers/',
   './apps/pos/',
   './apps/receipts/',
+  './apps/stock/',
+  './apps/reports/',
+  './apps/policies/',
   './shared/js/money.js',
   './shared/js/vault.js',
   './shared/js/menu-snapshot.js',
@@ -58,6 +61,13 @@ var FILES = [
   './apps/data/',
   './shared/js/shift-lib.js',
   './shared/js/checks.js',
+  './shared/js/version.js',
+  './shared/js/stock.js',
+  './shared/js/reports.js',
+  './shared/js/policies.js',
+  './shared/js/printq.js',
+  './shared/js/pdf.js',
+  './shared/js/problems.js',
   './apps/checks/',
   './apps/analytics/',
   './shared/js/guard.js',

@@ -12,7 +12,7 @@ function list(fn) { var m = code.match(new RegExp('function ' + fn + '\\(\\) \\{
   var o = (code.split(p[0]).length - 1), c = (code.split(p[1]).length - 1); ok(o === c && o > 0, 'brackets ' + p + ' balance (' + o + ' open, ' + c + ' close)');
 });
 var defined = {}; (code.match(/function (\w+)\(/g) || []).forEach(function (f) { defined[f.slice(9, -1)] = 1; });
-var builtin = { exists: 1, get: 1, hasOnly: 1, keys: 1, size: 1, database: 1, request: 1, resource: 1, data: 1, auth: 1, token: 1, time: 1 };
+var builtin = { exists: 1, get: 1, hasOnly: 1, keys: 1, size: 1, database: 1, request: 1, resource: 1, data: 1, auth: 1, token: 1, time: 1, lower: 1 };
 var calls = {}; (code.replace(/function \w+\(/g, '').match(/\b[a-zA-Z_]\w*\(/g) || []).forEach(function (c) { calls[c.slice(0, -1)] = 1; });
 var missing = Object.keys(calls).filter(function (n) { return !defined[n] && !builtin[n] && n !== 'match' && n !== 'allow' && n !== 'service' && n !== 'rules_version'; });
 ok(missing.length === 0, 'every function that is used is defined' + (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''));
@@ -35,6 +35,21 @@ ok(/role in \['manager', 'cashier'\]/.test(code) && !/role in \[[^\]]*owner/.tes
 ok(/email_verified == true/.test(code), 'only verified Google emails count');
 ok(!/request\.auth\.token\.email in \[/.test(code), 'no hard coded email list is left outside owners()');
 ok(/d\.by == request\.auth\.token\.email/.test(code) && /d\.s == request\.time/.test(code), 'each record carries the real writer and the server time');
+/* ---- Phase 3 of the free-reads work: who is staff comes from lists in the rules, not from a staff document read on every request ---- */
+ok(!/\bexists\(/.test(code) && !/\bget\(/.test(code), 'the rules read no document to find a role (no exists( or get( call), so they cost no reads');
+['owners', 'managers', 'cashiers'].forEach(function (f) {
+  var l = list(f); ok(!!l && l.length > 0, f + '() is a list of emails');
+  ok(!!l && l.every(function (e) { return /^[^@\s'"]+@[^@\s'"]+\.[^@\s'"]+$/.test(e) && e === e.toLowerCase(); }), f + '(): every entry looks like an email and is lowercase');
+});
+ok(/function mail\(\) \{\s*return request\.auth\.token\.email\.lower\(\);/.test(code), 'the signed in email is lowercased before it is looked up in a list');
+ok(/function isOwner\(\) \{\s*return signedIn\(\) && mail\(\) in owners\(\);/.test(code), 'owners come from owners()');
+ok(/function isManager\(\) \{\s*return isOwner\(\) \|\| \(signedIn\(\) && mail\(\) in managers\(\)\);/.test(code), 'managers are owners or the managers() list');
+ok(/function isCashier\(\) \{\s*return signedIn\(\) && mail\(\) in cashiers\(\);/.test(code), 'cashiers come from cashiers()');
+ok(/function isStaff\(\) \{\s*return isManager\(\) \|\| isCashier\(\);/.test(code), 'staff is a manager or a cashier');
+ok(/match \/whoami\/\{role\} \{[\s\S]*?allow get: if \(role == 'owner' && isOwner\(\)\) \|\| \(role == 'manager' && isManager\(\)\) \|\| \(role == 'cashier' && isCashier\(\)\);[\s\S]*?allow list: if false;[\s\S]*?allow create, update, delete: if false;/.test(code), 'whoami can be read only for the role that is true for the person, and never listed or written');
+ok(/match \/staff\/\{person\} \{[\s\S]*?allow get: if signedIn\(\) && \(mail\(\) == person \|\| isManager\(\)\);/.test(code), 'the old staff line can still be read by its own person, so the current app finds its role until it is switched');
+var all = list('owners').concat(list('managers'), list('cashiers'));
+if (all.some(function (e) { return /^(owner|manager1|cashier1|cashier2)@gmail\.com$/.test(e); })) console.log('NOTE example emails are still in firestore.rules. Replace them with the real ones before you publish.');
 var ex = (rules.match(/function owners\(\) \{\s*return \[([^\]]*)\]/) || [])[1] || '';
 if (/owner@gmail\.com/.test(ex)) console.log('NOTE the example owner email is still in firestore.rules. Replace it before you publish.');
 K.done();

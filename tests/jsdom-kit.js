@@ -28,6 +28,8 @@ var kit = {
       if (opts.pre) opts.pre(w);
       Object.keys(opts.seed || {}).forEach(function (k) { w.localStorage.setItem(k, typeof opts.seed[k] === 'string' ? opts.seed[k] : JSON.stringify(opts.seed[k])); });
     } });
+    // wait for the page's own load event (all scripts run), so a slow machine does not make a test flaky, then the usual short settle time
+    if (dom.window.document.readyState !== 'complete') await new Promise(function (r) { var t = setTimeout(r, 15000); dom.window.addEventListener('load', function () { clearTimeout(t); r(); }); });
     await kit.sleep(opts.wait || 500); dom.errors = errors; dom.asked = asked; return dom;
   },
   click: function (w, el) { el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); },

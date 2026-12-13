@@ -52,11 +52,11 @@ test('a file may not carry a PIN into this device', function () {
   seed(); var c = B.check(JSON.stringify({ app: 'marinabays', keys: { marinabays_security_v1: '{"pin":{"hash":"EVIL"}}', marinabays_menu_v1: '{"categories":[],"items":[]}' } }));
   eq(c.ok, true); eq(Object.keys(c.map), ['marinabays_menu_v1']); B.restore(c); eq(/SECRET/.test(store.marinabays_security_v1), true, 'own PIN kept');
 });
-test('restore replaces everything, keeps the PIN, and the undo copy brings it all back', function () {
+test('restore replaces the settings, MERGES the orders, keeps the PIN, and the undo copy brings it all back', function () {
   seed(); B.save(); var c = B.check(downloads[0].t);
   store.marinabays_sales_v1 = JSON.stringify({ sales: [SALE, { id: 's2', net: 5, lines: [] }] }); store.marinabays_extra_v1 = '"new thing"';
   var r = B.restore(c); eq(r.ok, true); eq(r.undo, 'stored');
-  eq(JSON.parse(store.marinabays_sales_v1).sales.length, 1, 'sales replaced'); eq('marinabays_extra_v1' in store, false, 'key not in the backup is removed'); eq(/SECRET/.test(store.marinabays_security_v1), true);
+  eq(JSON.parse(store.marinabays_sales_v1).sales.length, 2, 'orders are merged: the one in the file and the newer one only here are both kept'); eq('marinabays_extra_v1' in store, false, 'key not in the backup is removed'); eq(/SECRET/.test(store.marinabays_security_v1), true);
   eq(B.hasUndo(), true); var u = B.undoRestore(); eq(u.ok, true);
   eq(JSON.parse(store.marinabays_sales_v1).sales.length, 2, 'undo: 2 sales again'); eq(store.marinabays_extra_v1, '"new thing"'); eq(B.hasUndo(), false);
   eq(B.undoRestore().ok, false, 'a second undo says nothing to undo');

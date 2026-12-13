@@ -32,7 +32,7 @@ async function charge(w, d) {
   var first = await charge(w, d);
   ok(first, 'Charge first shows the read-back pop-up (Read the order back)');
   var sales = w.MBShift.sales();
-  ok(sales.length === 1 && sales[0].rno && /^#1-01-\d{6}$/.test(sales[0].rno), 'after the two pop-ups the sale is saved with the new receipt number: ' + (sales[0] && sales[0].rno));
+  ok(sales.length === 1 && sales[0].rno && /^P1-000001$/.test(sales[0].rno), 'after the two pop-ups the sale is saved with the new receipt number: ' + (sales[0] && sales[0].rno));
   var t = kitchen(w);
   ok(t.length === 1 && t[0].lines.length === 1 && t[0].lines[0].name === 'Mocha' && t[0].lines[0].qty === 2, 'one kitchen ticket with the food only (the Latte is not on it)');
   ok(t[0].lines[0].note === 'less sugar' && t[0].type === 'dine' && t[0].rno === sales[0].rno, 'the ticket has the note, the type and the same receipt number');

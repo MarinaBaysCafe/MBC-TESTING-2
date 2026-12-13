@@ -1,17 +1,20 @@
 // Marina Bay's Cafe: Firestore rules with roles (owner, manager, cashier).
-// How to use: paste into Firebase console > Firestore > Rules, put the owner email(s) in owners(), then Publish.
-// Test in the Rules Playground first. A wrong rule locks the cafe out. Changes apply right away.
+// How to use: put the real emails in owners(), managers() and cashiers() below, paste the whole file into
+// Firebase console > Firestore > Rules, test it in the Rules Playground, then Publish.
+// A wrong rule locks the cafe out. Changes apply right away. Keep a copy of the old rules so you can paste them back.
 //
 // Who can do what:
-//   owner    The Google accounts listed in owners(). They always work, even if the staff list is empty, so nobody can lock the cafe out.
-//            Owners can add and remove staff and can do everything a manager can.
-//   manager  Can read and write all cafe data, edit the menu, settings and recipes, and publish the public menu.
-//   cashier  Can read all cafe data and write the daily work only: sales, shifts, money counts, daily stock, stock log, inventory
-//            expenses, which items are out of stock, and the kitchen tickets (sync_kitchen, written by the POS and the kitchen screen). A cashier cannot change the menu, settings or recipes, and cannot publish the public menu.
+//   owner    The Google accounts listed in owners(). They always work, even if the other lists are empty, so nobody can lock the cafe out.
+//            Owners can do everything a manager can.
+//   manager  The accounts in managers(). Can read and write all cafe data, edit the menu, settings and recipes, and publish the public menu.
+//   cashier  The accounts in cashiers(). Can read all cafe data and write the daily work only: sales, shifts, money counts, daily stock,
+//            stock log, inventory, expenses, which items are out of stock, and the kitchen tickets (sync_kitchen, written by the POS and the
+//            kitchen screen). A cashier cannot change the menu, settings or recipes, and cannot publish the public menu.
 //
-// How to add staff (owner only): Firebase console > Firestore > Data > start collection "staff". The document ID is the person's
-// Google email in lowercase, for example  anna@gmail.com . Add a field  role  (string) with the value  manager  or  cashier .
-// To remove a person, delete that document. Their phone stops syncing at once. The app on their phone keeps its own saved data.
+// How to add or remove a person: edit the lists below (emails in lowercase, one in quotes, separated by commas), then Publish.
+// It applies within about a minute. A person who is not in any list gets nothing. Their phone keeps its own saved data.
+// WHY THE LISTS ARE HERE: the rules used to read a staff document on every request, and every one of those was a billed read. A list inside
+// the rules costs nothing. The staff collection is not read by these rules any more (it is kept for now, see the staff block below).
 //
 // What these rules cannot do: each record is saved as one text field (v), so the rules cannot see inside an order. They cannot tell a
 // correction from a normal edit. Corrections, deletes and manual discounts are protected on the device by the Manager PIN
@@ -20,27 +23,31 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Owners. Replace the example with the real email(s), in lowercase.
+    // Who is who. Replace the examples with the real emails, in lowercase.
     function owners() {
       return ['owner@gmail.com'];
+    }
+    function managers() {
+      return ['manager1@gmail.com'];
+    }
+    function cashiers() {
+      return ['cashier1@gmail.com', 'cashier2@gmail.com'];
     }
     function signedIn() {
       return request.auth != null && request.auth.token.email_verified == true;
     }
-    function email() {
-      return request.auth.token.email;
-    }
-    function staffPath() {
-      return /databases/$(database)/documents/staff/$(request.auth.token.email);
+    // the signed in email in lowercase, so a capital letter in the account never locks a person out
+    function mail() {
+      return request.auth.token.email.lower();
     }
     function isOwner() {
-      return signedIn() && email() in owners();
+      return signedIn() && mail() in owners();
     }
     function isManager() {
-      return isOwner() || (signedIn() && exists(staffPath()) && get(staffPath()).data.role == 'manager');
+      return isOwner() || (signedIn() && mail() in managers());
     }
     function isCashier() {
-      return signedIn() && exists(staffPath()) && get(staffPath()).data.role == 'cashier';
+      return signedIn() && mail() in cashiers();
     }
     function isStaff() {
       return isManager() || isCashier();
@@ -49,10 +56,10 @@ service cloud.firestore {
     // All synced lists, and the ones a cashier may write (the rest are manager only).
     function names() {
       return ['sync_menu', 'sync_inventory', 'sync_recipes', 'sync_counter', 'sync_sales',
-              'sync_shifts', 'sync_config', 'sync_invlog', 'sync_dailyinv', 'sync_expenses', 'sync_avail', 'sync_kitchen'];
+              'sync_shifts', 'sync_config', 'sync_invlog', 'sync_dailyinv', 'sync_expenses', 'sync_avail', 'sync_kitchen', 'sync_stockmv'];
     }
     function cashierWrites() {
-      return ['sync_sales', 'sync_shifts', 'sync_counter', 'sync_dailyinv', 'sync_invlog', 'sync_inventory', 'sync_expenses', 'sync_avail', 'sync_kitchen'];
+      return ['sync_sales', 'sync_shifts', 'sync_counter', 'sync_dailyinv', 'sync_invlog', 'sync_inventory', 'sync_expenses', 'sync_avail', 'sync_kitchen', 'sync_stockmv'];      // sync_stockmv: a cashier phone may add its own waste records. The rules cannot see WHICH kind of movement, so the app limits a cashier to waste (see Phase 5 item 13)
     }
     function validDoc() {
       let d = request.resource.data;
@@ -71,9 +78,20 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // The staff list. A person can read only their own line. Only owners add, change or remove staff.
+    // Who am I? The app can ask three documents: whoami/owner, whoami/manager, whoami/cashier. The rules say yes to the one that is true for
+    // the signed in person (the document does not need to exist, it only needs the read to be allowed). Nothing can be listed or written.
+    // This lets the app learn its role from the lists above, with no staff document. (The app does not use it yet.)
+    match /whoami/{role} {
+      allow get: if (role == 'owner' && isOwner()) || (role == 'manager' && isManager()) || (role == 'cashier' && isCashier());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // The old staff list. The rules above no longer read it. It stays only so the current app can still find its role there, until the
+    // app is switched to whoami. A person can read only their own line. Only owners add, change or remove lines. When the app has been
+    // switched and checked, this whole block and the staff collection can be deleted.
     match /staff/{person} {
-      allow get: if signedIn() && (email() == person || isManager());
+      allow get: if signedIn() && (mail() == person || isManager());
       allow list: if isManager();
       allow create, update: if isOwner()
         && request.resource.data.keys().hasOnly(['role', 'name'])

@@ -53,22 +53,26 @@ test('storage full: the sale is refused as before, but the vault keeps it', asyn
   eq((await MBVault.missing(ids(S))).length, 1);
   eq(S.restoreOrders(await MBVault.missing(ids(S))), 1); eq(ids(S).indexOf(s.id) > -1, true);
 });
-test('a deleted order is marked deleted and never put back', async function () {
+function allIds(S) { return S.allSales().map(function (x) { return x.id; }); }
+test('a deleted order stays in the vault with its Deleted mark and is never offered back as missing', async function () {
   var S = boot(); S.start(500, 'Ana'); var a = sell(S), b = sell(S); await MBVault.idle();
-  eq(S.deleteSale(a.id), true); await MBVault.idle();
-  var i = await MBVault.info(ids(S)); eq([i.kept, i.deleted, i.missing], [1, 1, 0]);
-  eq((await MBVault.missing(ids(S))).length, 0);
+  eq(S.deleteSale(a.id, { by: 'Ana', why: 'Wrong order', mgr: true }), true); await MBVault.idle();
+  var i = await MBVault.info(allIds(S)); eq([i.kept, i.deleted, i.missing], [2, 0, 0]);
+  eq((await MBVault.missing(allIds(S))).length, 0);
+  var all = await MBVault.exportAll(), rec = all.sales.filter(function (x) { return x.id === a.id; })[0];
+  eq(!!(rec && rec.del && rec.del.why === 'Wrong order' && rec.del.by === 'Ana'), true);     // the vault copy carries who and why
+  eq(S.sales().length, 1);
 });
 test('a deleted order stays deleted after the page reloads', async function () {
   var S = boot(); S.start(500, 'Ana'); var a = sell(S); sell(S); await MBVault.idle();
   S.deleteSale(a.id); await MBVault.idle();
-  var S2 = boot(true, true); eq(ids(S2).length, 1); eq((await MBVault.missing(ids(S2))).length, 0);
+  var S2 = boot(true, true); eq(ids(S2).length, 1); eq(allIds(S2).length, 2); eq((await MBVault.missing(allIds(S2))).length, 0);
 });
-test('deleting a closed shift marks its orders deleted in the vault', async function () {
+test('deleting a closed shift keeps its orders in the vault, marked Deleted', async function () {
   var S = boot(); S.start(500, 'Ana'); sell(S); sell(S);
   var no = S.current().no; S.close('Ana', 700); await MBVault.idle();
   eq(S.deleteShift(no), true); await MBVault.idle();
-  var i = await MBVault.info(ids(S)); eq([i.kept, i.deleted, i.missing], [0, 2, 0]);
+  var i = await MBVault.info(allIds(S)); eq([i.kept, i.deleted, i.missing], [2, 0, 0]);
 });
 test('wipe (Data page set to zero) empties the vault', async function () {
   var S = boot(); S.start(500, 'Ana'); sell(S); await MBVault.idle();

@@ -58,7 +58,7 @@ ok(browser(store({ [KEY]: '{not json' }), store()).R.limited() === false, 'a dam
 
 /* ---- every page is wired the same way ---- */
 var pages = fs.readdirSync(path.join(ROOT, 'apps')).filter(function (d) { return fs.existsSync(path.join(ROOT, 'apps', d, 'index.html')); });
-var MGR = ['analytics', 'calendar', 'checks', 'data', 'menu', 'recipes', 'settings', 'security', 'qr-print'];
+var MGR = ['analytics', 'calendar', 'checks', 'data', 'menu', 'recipes', 'settings', 'security', 'qr-print', 'reports'];
 pages.forEach(function (p) {
   var h = read('apps/' + p + '/index.html'), hasSec = /shared\/js\/security\.js/.test(h);
   if (!hasSec) return;   // the public menu has no lock and no roles
@@ -90,6 +90,20 @@ pages.forEach(function (p) {
   if (p === 'home') allowed += (h.match(/<a (?:data-mgr )?(?:class="tile" )?href="\.\.\/[a-z-]+\/"/g) || []).length + 5;
   ok(bad <= allowed + 4, p + ': no loose text links (' + bad + ' plain anchors, ' + allowed + ' allowed)');
 });
+
+/* ---- Phase 2 of the free-reads work: the role is not looked up on every page load ---- */
+var b2 = browser(store(), store());
+ok(b2.R.savedAt() === 0, 'savedAt is 0 when no role was ever saved');
+var t0 = Date.now(); b2.R.set('anna@gmail.com', 'cashier');
+ok(b2.R.savedAt() >= t0 && b2.R.savedAt() <= Date.now(), 'savedAt is the time the role was last confirmed');
+var lsOld = store(); lsOld.setItem(KEY, JSON.stringify({ email: 'anna@gmail.com', role: 'cashier', t: 12345 }));
+ok(browser(lsOld, store()).R.savedAt() === 12345, 'savedAt is read back after the page is opened again');
+lsOld.setItem(KEY, '{damaged'); ok(browser(lsOld, store()).R.savedAt() === 0, 'a damaged saved role gives savedAt 0 (so it is looked up again)');
+var cl = read('shared/js/cloud.js');
+ok(/ROLE_MAX_AGE = 12 \* 3600000/.test(cl), 'cloud.js looks the role up again only when it is older than 12 hours');
+ok(/function roleFresh\(email\)/.test(cl) && /if \(roleFresh\(email\)\) return;/.test(cl), 'findRole does nothing while the saved role is recent');
+ok(/markRoleCheck\(\);\s*\n\s*await backend\.signIn\(/.test(cl) && /markRoleCheck\(\);\s*\n\s*await backend\.signInGoogle\(/.test(cl), 'both sign in ways ask for a fresh lookup');
+ok(/if \(!r\) return;/.test(cl), 'a lookup that cannot finish keeps the saved role');
 
 console.log(fail ? fail + ' failed' : 'all ' + pass + ' passed');
 process.exit(fail ? 1 : 0);

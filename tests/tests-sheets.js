@@ -10,9 +10,12 @@ var URL_OK = 'https://script.google.com/macros/s/AKfycbxTEST/exec';
 /* ---------- the browser side ---------- */
 function store() { var d = {}; return { getItem: function (k) { return k in d ? d[k] : null; }, setItem: function (k, v) { d[k] = String(v); }, removeItem: function (k) { delete d[k]; }, _d: d }; }
 function browser(sales, handler) {
-  var ls = store(), calls = [], S = { sales: function () { return sales; }, salesOf: function (no) { return sales.filter(function (s) { return s.shift === no; }); },
-    deleteSale: function (id) { var i = sales.findIndex(function (s) { return s.id === id; }); if (i < 0) return false; sales.splice(i, 1); return true; },
-    deleteShift: function (no) { for (var i = sales.length - 1; i >= 0; i--) if (sales[i].shift === no) sales.splice(i, 1); return true; } };
+  var bin = [], ls = store(), calls = [], S = { sales: function () { return sales; }, salesOf: function (no) { return sales.filter(function (s) { return s.shift === no; }); },
+    deleteSale: function (id) { var i = sales.findIndex(function (s) { return s.id === id; }); if (i < 0) return false; bin.push(sales.splice(i, 1)[0]); return true; },
+    deleteShift: function (no) { for (var i = sales.length - 1; i >= 0; i--) if (sales[i].shift === no) bin.push(sales.splice(i, 1)[0]); return true; },
+    deleted: function () { return { sales: bin.slice(), shifts: [] }; },
+    restoreSale: function (id) { var i = bin.findIndex(function (s) { return s.id === id; }); if (i < 0) return false; sales.push(bin.splice(i, 1)[0]); return true; },
+    restoreShift: function (no) { for (var i = bin.length - 1; i >= 0; i--) if (bin[i].shift === no) sales.push(bin.splice(i, 1)[0]); return true; } };
   var win = { MBShift: S, addEventListener: function () {} };
   var ctx = vm.createContext({ window: win, localStorage: ls, navigator: { onLine: true }, console: console, Date: Date, JSON: JSON, Math: Math, Object: Object, Promise: Promise, Array: Array, String: String, Number: Number, RegExp: RegExp, Error: Error,
     setTimeout: function () { return 0; }, clearTimeout: function () {}, setInterval: function () { return 0; }, clearInterval: function () {},
@@ -99,6 +102,14 @@ function tick() { return new Promise(function (r) { setImmediate(r); }); }
   ok(b.calls.length === 1 && b.calls[0].body.deleted.join() === 'a' && b.H.status().deleting === 0, 'the sheet is told which order was deleted, once');
   b.calls.length = 0; b.S.deleteShift(7); await tick(); await b.H.send();
   ok(b.calls.length === 1 && b.calls[0].body.deleted.join() === 'b', 'deleting a whole shift marks its orders');
+  // Phase 1: a restored order is sent again and is no longer marked Deleted
+  b = browser([sale('a', { t: NOW }), sale('b', { t: NOW })]); cfgOn(b); await b.H.send(); b.calls.length = 0;
+  b.S.deleteSale('a'); ok(b.H.status().deleting === 1, 'restore: the delete is queued');
+  b.S.restoreSale('a'); ok(b.H.status().deleting === 0, 'restore: restoring before the sheet was told cancels the Deleted mark');
+  await tick(); await b.H.send(); var lastC = b.calls[b.calls.length - 1];
+  ok(lastC && lastC.body.orders.some(function (o) { return o.id === 'a'; }) && lastC.body.deleted.length === 0, 'restore: the order goes to the sheet again as a normal order (the last message sends it, and marks nothing Deleted)');
+  b = browser([sale('a', { t: NOW, shift: 7 })]); cfgOn(b); await b.H.send(); b.S.deleteShift(7); await tick(); await b.H.send(); b.calls.length = 0;
+  b.S.restoreShift(7); await tick(); await b.H.send(); ok(b.calls.length >= 1 && b.H.status().deleting === 0, 'restore shift: its orders are sent again');
   b = browser([sale('x', { t: NOW })]); cfgOn(b); b.S.deleteSale('x');
   ok(b.H.status().deleting === 0, 'an order that never reached the sheet needs no mark');
   b = browser([sale('a', { t: NOW }), sale('b', { t: NOW })]); cfgOn(b); await b.H.send(); b.S.sales().length = 0;

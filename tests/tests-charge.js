@@ -25,7 +25,7 @@ async function pos(seed, keepStore) {
     w.fetch = function () { return Promise.reject(new Error('no network')); }; w.confirm = function () { return true; }; w.alert = function () {};
     Object.keys(seed || {}).forEach(function (k) { w.localStorage.setItem(k, typeof seed[k] === 'string' ? seed[k] : JSON.stringify(seed[k])); });
   }
-  await sleep(700); dom.errors = errors; return dom;
+  await sleep(1200); dom.errors = errors; return dom;
 }
 function click(w, el) { el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); }
 /* Charge now asks two things first: "Read the order back" and "Confirm payment". Confirm both (when they show). */
@@ -259,6 +259,51 @@ function lastSale(w) { var s = w.MBShift.sales(); return s[s.length - 1]; }
   ok(fi > -1 && di > fi && /^-+$/.test(rt[di - 1]), 'food and drinks: receipt has FOOD, a dashed line, then DRINKS');
   var only = w.MBPrinter.preview(function (p) { w.MBShift.orderReceipt(p, [FD[1]], { type: 'dine', q: 1, cust: '' }); }, 58);
   ok(!/FOOD|DRINKS/.test(only), 'food and drinks: no headings when the order has only one kind');
+
+  // 9. Phase 1: double tap and a retry never make two orders
+  dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
+  var goB = d.getElementById('payGo'); click(w, goB); click(w, goB); click(w, goB);          // three quick taps
+  await sleep(80); await readBack(w, d); await sleep(80);
+  ok(w.MBShift.sales().length === 1 && w.MBShift.allSales().length === 1, 'double tap: three taps on Charge save one order (' + w.MBShift.sales().length + ')');
+  ok(/^P1-000001$/.test(w.MBShift.sales()[0].rno) && /^sale-[0-9a-f-]{36}$/.test(w.MBShift.sales()[0].id), 'double tap: the order has a UUID id and the first number in the series');
+  // storage full on the first try: the cart is kept, the order is not lost, the retry saves one order with the same id
+  dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
+  var realSet = w.Storage.prototype.setItem, failing = true;
+  w.Storage.prototype.setItem = function (k, v) { if (failing && k === 'marinabays_sales_v1') throw new w.Error('QuotaExceededError'); return realSet.call(this, k, v); };
+  click(w, d.getElementById('payGo')); await sleep(80); await readBack(w, d); await sleep(80);
+  ok(w.MBShift.sales().length === 0, 'storage full: no order was saved');
+  ok(JSON.parse(w.localStorage.getItem('marinabays_cart_v1')).length === 2, 'storage full: the cart is still there');
+  failing = false; var btn = d.getElementById('payGo');
+  if (btn) { click(w, btn); await sleep(80); await readBack(w, d); await sleep(80); }
+  ok(w.MBShift.sales().length === 1 && /^P1-000001$/.test(w.MBShift.sales()[0].rno), 'retry: one order saved, with the first number (the failed try used none)');
+  w.Storage.prototype.setItem = realSet;
+
+  // 10. Phase 2: the order carries the stock it used, a missing recipe is noted, and one short low stock warning shows after the sale
+  var stockSeed = Object.assign({}, base, {
+    marinabays_dailyinv_v1: { v: 2, sheets: { bar: 'Beans\nMilk' }, days: {}, settings: {} },
+    marinabays_recipes_v1: { recipes: [{ id: 'r1', name: 'Latte', itemId: 'k1', size: '', ingredients: [{ n: 'Beans', inv: 'bar|Beans', uses: 1 }] }] },
+    marinabays_config_v1: Object.assign(require('./fixtures').config(), { tags: { ask: false }, stock: { waste: [], adj: [], min: { 'bar|Beans': 3 } } }),
+    marinabays_stockmv_v1: { days: { '2026-12-01': [{ id: 'mv-seed', t: 1000, k: 'in', item: 'bar|Beans', q: 4, dev: 'x' }] } } });
+  dom = await pos(stockSeed); c = await openCharge(dom); w = c.w; d = c.d;
+  click(w, d.getElementById('payGo')); await sleep(80); await readBack(w, d); await sleep(1500);
+  s = lastSale(w);
+  ok(s && JSON.stringify(s.inv) === '{"bar|Beans":2}' && JSON.stringify(s.nr) === '["Mocha|Regular"]', 'stock: the order holds what it used (2 beans for 2 lattes) and the line with no recipe (' + (s && JSON.stringify(s.inv) + JSON.stringify(s.nr)) + ')');
+  ok(w.MBStock.levels()['bar|Beans'].q === 2, 'stock: the level went from 4 to 2 at once');
+  ok(/Low stock: Beans/.test(d.getElementById('toast').textContent), 'stock: one short warning after the sale that took Beans down to its limit (' + d.getElementById('toast').textContent + ')');
+  ok(w.MBShift.sales().length === 1, 'stock: the sale was never blocked');
+
+  // 11. Phase 3: "Print again" marks a copy unless the first print failed; a failed print is queued and the order is safe
+  dom = await pos(base); c = await openCharge(dom); w = c.w; d = c.d;
+  var printed = [], failNext = true;
+  w.MBPrinter.print = async function (kind, fn) { var out = []; fn(new Proxy({}, { get: function (t, k) { return function () { out.push([].slice.call(arguments).filter(function (a) { return typeof a === 'string'; }).join(' ')); }; } })); printed.push(out.join('\n')); if (failNext) { failNext = false; return 'Could not print: printer is off'; } return ''; };
+  click(w, d.getElementById('payGo')); await sleep(120); await readBack(w, d); await sleep(150);
+  var psale = w.MBShift.sales()[0];
+  ok(printed.length === 1 && w.MBShift.sales().length === 1, 'print queue: the order is saved even though the first print failed');
+  ok(w.MBPrintQ.count() === 1 && w.MBPrintQ.list()[0].order === psale.id, 'print queue: the failed receipt is queued once');
+  var pa = d.getElementById('printSale'); if (pa) { click(w, pa); await sleep(150); }
+  ok(printed.length === 2 && !/REPRINT/.test(printed[1]) && w.MBPrintQ.count() === 0, 'print queue: Print again prints it as the original (it never printed) and clears the queue');
+  pa = d.getElementById('printSale'); if (pa) { click(w, pa); await sleep(150); }
+  ok(printed.length === 3 && /REPRINT/.test(printed[2]), 'print queue: pressing Print again after a good print is marked REPRINT (a copy)');
 
   server.close(); console.log(fail ? fail + ' failed' : 'all ' + pass + ' passed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.log('CRASH ' + (e && e.stack || e)); process.exit(1); });

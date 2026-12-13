@@ -4,7 +4,7 @@ var K = require('./jsdom-kit'), ok = K.ok;
 function saved(w) { return JSON.parse(w.localStorage.getItem('marinabays_config_v1')); }
 (async function () {
   await K.start();
-  var dom = await K.open('apps/settings/', { seed: { marinabays_config_v1: require('./fixtures').config() } }), w = dom.window, d = w.document, g;
+  var dom = await K.open('apps/settings/', { seed: { marinabays_config_v1: require('./fixtures').config() }, wait: 1500 }), w = dom.window, d = w.document, g;
   ok(dom.errors.length === 0, 'settings loads with no script errors (' + dom.errors.join('|') + ')');
   ok(d.querySelectorAll('#methods input').length === 2 && d.querySelector('#methods input').disabled, 'default methods listed, Cash is locked');
   // methods

@@ -36,11 +36,11 @@ function ticketOf(oid) { return tickets().filter(function (t) { return (t.ids ||
 
 /* ---------- receipt number and the kitchen copy ---------- */
 var A = sell([MOCHA, LATTE]);
-ok(/^#1-01-\d{6}$/.test(A.rno), 'a new receipt number has the form #<shift>-<queue>-<MMDDYY>: ' + A.rno);
+ok(/^P1-000001$/.test(A.rno), 'a new receipt number has the form P1-000001 (POS code and a continuous 6 digit number): ' + A.rno);
 eq(A.q, 1, 'the queue number of the first order is 1');
 var B = sell([CROISSANT]);
-ok(/^#1-02-\d{6}$/.test(B.rno), 'the next order gets queue 02: ' + B.rno);
-ok(S.isNewNo(A.rno) && !S.isNewNo('#1-1'), 'the new form is recognised, the old one is not');
+ok(/^P1-000002$/.test(B.rno) && B.q === 2, 'the next order gets P1-000002 and queue 2: ' + B.rno);
+ok(S.isSeriesNo(A.rno) && !S.isSeriesNo('#1-1') && S.isNewNo('#50-01-120726'), 'the series form is recognised, the old forms are not');
 
 function fakePrinter() {
   var out = [];
@@ -159,7 +159,7 @@ ok(/sync_kitchen/.test(namesBlock), 'rules: sync_kitchen is one of the synced li
 ok(/sync_kitchen/.test(cwBlock), 'rules: a cashier may write sync_kitchen (the POS and the kitchen screen)');
 ok(!/sync_menu/.test(cwBlock) && !/sync_recipes/.test(cwBlock), 'rules: the menu and recipes are still manager only');
 var sw = read('sw.js');
-ok(/CACHE = 'mbc-v58'/.test(sw), 'the cache version is raised (mbc-v58)');
+ok(/CACHE = 'mbc-v67'/.test(sw), 'the cache version is raised (mbc-v64)');
 ok(/'\.\/shared\/js\/kitchen\.js'/.test(sw) && /'\.\/apps\/kitchen\/'/.test(sw), 'the service worker keeps kitchen.js and the kitchen page for offline use');
 ok(/marinabays_kitchen_v1/.test(read('apps/data/index.html')), 'Data reset also clears the kitchen tickets');
 

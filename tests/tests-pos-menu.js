@@ -260,12 +260,12 @@ test('POS: option choices are in the item sheet, the editor, the cart and the ba
   yes(/S\.groupLines\(cart\)/.test(h) && !/S\.isDrink\(l\) \? drinkIx/.test(h), 'cart grouped by section, not Food and Drinks');
   yes(/ogFields\(it, defaultOg\(it\)\)/.test(h), 'barcode adds the first choices');
 });
-test('no page, script or printout still says Refund (only the migration notes and payment reference numbers keep the old names)', function () {
+test('no page, script or printout still says Refund (only the migration notes, payment reference numbers and the refund POLICY text keep the word)', function () {
   var bad = [];
   function scan(dir) { fs.readdirSync(path.join(ROOT, dir)).forEach(function (f) {
     var rel = dir + '/' + f, st = fs.statSync(path.join(ROOT, rel)); if (st.isDirectory()) { if (!/node_modules|tests|docs/.test(f)) scan(rel); return; }
     if (!/\.(html|js)$/.test(f)) return;
-    read(rel).split('\n').forEach(function (l, i) { if (/refund/i.test(l) && !/migrat|renamed|old names|Refunds are now|ref -> cor|cashRefunds ->|'refunds' in h|'cashRefunds' in h/i.test(l)) bad.push(rel + ':' + (i + 1)); });
+    read(rel).split('\n').forEach(function (l, i) { if (/refund/i.test(l) && !/migrat|renamed|old names|Refunds are now|ref -> cor|cashRefunds ->|'refunds' in h|'cashRefunds' in h/i.test(l) && !/polic|polRefund|Refunds and changes|#refund|'refund'|refund:|terms, refunds|Refunds<\/a>/i.test(l)) bad.push(rel + ':' + (i + 1)); });
   }); }
   scan('apps'); scan('shared'); eq(bad, []);
 });

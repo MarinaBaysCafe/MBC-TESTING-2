@@ -17,13 +17,17 @@ function eq(a, b) { var x = JSON.stringify(a), y = JSON.stringify(b); if (x !== 
 var tests = [];
 function test(n, f) { tests.push({ n: n, f: f }); }
 
-/* New receipt numbers: #<shift>-<queue, 2 digits>-<MMDDYY> (the order's Philippine date). The queue goes up by one in each shift. */
-function qOf(s) { return /^#1-(\d{2,})-\d{6}$/.exec(s.rno) ? +/^#1-(\d{2,})-/.exec(s.rno)[1] : null; }
+/* Receipt numbers (Phase 1): <POS code>-<6 digits>, one series per POS, for example P1-000123. It never starts again. */
+function qOf(s) { var m = /^P1-(\d{6})$/.exec(s.rno); return m ? +m[1] : null; }
 test('receipt numbers go up by one', function () {
   var S = boot(); S.start(500, 'Ana');
   eq([qOf(sell(S)), qOf(sell(S)), qOf(sell(S))], [1, 2, 3]);
 });
-test('receipt number form: #50-01-120726 for shift 50, queue 1, 7 Dec 2026 (Philippine time)', function () {
+test('receipt numbers look like P1-000001 and never repeat', function () {
+  var S = boot(); S.start(500, 'Ana'); var a = sell(S), b = sell(S);
+  eq([a.rno, b.rno], ['P1-000001', 'P1-000002']); eq(S.isSeriesNo(a.rno), true); eq(S.isSeriesNo('#1-057'), false);
+});
+test('the old date form can still be made and recognised (old receipts print as they are): #50-01-120726 for shift 50, queue 1, 7 Dec 2026', function () {
   var S = boot();
   eq(S.receiptNo(50, 1, Date.UTC(2026, 11, 7, 4)), '#50-01-120726');
   eq(S.receiptNo(50, 12, Date.UTC(2026, 11, 7, 4)), '#50-12-120726');
@@ -44,7 +48,7 @@ test('numbers continue after all sales are wiped (reset) or restored', function 
 function boot2(S, keep) { var pre = {}; Object.keys(keep).forEach(function (k) { pre[k] = JSON.parse(keep[k]); }); return boot(pre); }
 test('numbers continue after orders saved by the old numbering', function () {
   var S = boot({ marinabays_sales_v1: { sales: [{ id: 'a', rno: '#1-57', t: 1, shift: 1, n: 5, lines: [], net: 1, gross: 1, disc: 0 }] } });
-  S.start(500, 'Ana'); eq(qOf(sell(S)), 6, 'queue carries on from the saved orders (the last was 5)');
+  S.start(500, 'Ana'); var s1 = sell(S); eq(s1.rno, 'P1-000001', 'the new series starts at 1; the old receipt keeps its old number'); eq(s1.n, 6, 'the order count in the shift carries on from the saved orders (the last was 5)');
 });
 test('a sale that could not be saved does not use up its number', function () {
   var S = boot(); S.start(500, 'Ana'); sell(S);
