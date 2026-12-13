@@ -319,7 +319,11 @@
   function cancelled(e) { return e && e.name === 'NotFoundError' && /cancel|no device selected|not selected/i.test(e.message || ''); }
 
   // kind: 'counter' or 'expense'. Returns a short message to show, or ''.
-  async function print(kind, fn, opts) {
+  /* A receipt that is being sent counts as busy, so closing a shift can wait for it (see MBShift.closeBlockers). */
+  var busyN = 0;
+  function busy() { return busyN > 0; }
+  async function print(kind, fn, opts) { busyN++; try { return await printInner(kind, fn, opts); } finally { busyN--; } }
+  async function printInner(kind, fn, opts) {
     var ps = state.printers.filter(function (p) { return p.kinds.indexOf(kind) !== -1; });
     if (!ps.length) {
       if (confirm('No printer is set up for this receipt yet. Open printer settings?')) window.location.href = '../printers/';
@@ -438,7 +442,7 @@
 
   window.MBPrinter = {
     unpair: unpair, warm: warm,
-    print: print, mount: mount, preview: preview, previewHtml: previewHtml, save: save, state: state, can: can,
+    print: print, busy: busy, mount: mount, preview: preview, previewHtml: previewHtml, save: save, state: state, can: can,
     TYPES: TYPES, KINDS: KINDS, PAPERS: PAPERS, ALIGNS: ALIGNS, paperOf: paperOf, newPrinter: newPrinter, pair: pair, test: test, isCancel: isCancel,
     testDrawer: testDrawer, openDrawer: openDrawer, hasDrawer: hasDrawer
   };

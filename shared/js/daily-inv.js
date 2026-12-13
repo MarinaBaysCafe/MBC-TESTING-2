@@ -74,10 +74,10 @@
   function wantsByDate(dates) {
     var out = {}, closed = {}, sales;
     dates.forEach(function (d) { out[d] = {}; });
-    (readJson(SHIFTS_KEY, { hist: [] }).hist || []).forEach(function (h) { if (h && h.no != null) closed[h.no] = 1; });
+    (readJson(SHIFTS_KEY, { hist: [] }).hist || []).forEach(function (h) { if (h && h.no != null && !h.del && !h.test) closed[h.no] = 1; });      // a deleted or test shift report does not count
     sales = readJson(SALES_KEY, { sales: [] }).sales;
     (Array.isArray(sales) ? sales : []).forEach(function (s) {
-      if (!s || !s.lines || !closed[s.shift] || (s.cor && s.ret)) return;
+      if (!s || !s.lines || s.del || s.test || !closed[s.shift] || (s.cor && s.ret)) return;      // deleted and test orders do not count
       var d = phDate(s.t), w = out[d]; if (!w) return;
       s.lines.forEach(function (l) {
         var q = Number(l.qty) || 0; if (!(q > 0)) return;
@@ -155,12 +155,24 @@
     });
     return out;
   }
+  // every item on the Bar, Kitchen and Stockroom lists, as { key: 'bar|Milk', sheet: 'bar', name: 'Milk' } (the stock ledger and the recipe link use these)
+  function itemsBySheet() {
+    var db = read(), out = [], seen = {};
+    SHEETS.forEach(function (s) {
+      var raw = db.sheets[s]; if (typeof raw !== 'string') return;
+      raw.split('\n').forEach(function (line) {
+        var x = line.trim(); if (!x || x.charAt(0) === '#') return;
+        var n = x.split('|')[0].trim(); if (!n) return; var k = s + '|' + n; if (!seen[k]) { seen[k] = 1; out.push({ key: k, sheet: s, name: n }); }
+      });
+    });
+    return out;
+  }
   // Data > Start fresh: every day's counts go, the item lists and the theme stay
   function clearDays() { var l = load(); l.db.days = {}; return save(l.db); }
 
   window.MBDailyInv = {
     KEY: KEY, SHEETS: SHEETS, read: read, adoptLegacy: adoptLegacy,
     syncDates: syncDates, syncRecent: syncRecent, wantsByDate: wantsByDate, applyDate: applyDate,
-    summary: summary, stats: stats, itemNames: itemNames, clearDays: clearDays, today: today, addDays: addDays, phDate: phDate
+    summary: summary, stats: stats, itemNames: itemNames, itemsBySheet: itemsBySheet, clearDays: clearDays, today: today, addDays: addDays, phDate: phDate
   };
 })();

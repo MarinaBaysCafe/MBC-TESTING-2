@@ -18,6 +18,8 @@
       methods: [{ id: 'cash', name: 'Cash', cash: true }],
       discounts: [],
       units: [],
+      policies: { privacy: '', terms: '', refund: '', v: 1 },     // your own policy texts (empty = the draft in policies.js) and a number that goes up each time they are edited
+      stock: { waste: [], adj: [], min: {} },     // reason codes for waste and adjustments (empty = the built in list) and the low stock limit of each stock item (see stock.js)
       discRules: { stack: false, limitPct: 0 }   // stack: several discounts may be added up. limitPct: a manual discount above this percent needs the PIN (0 = always)
     };
   }
@@ -35,6 +37,14 @@
           if (Array.isArray(v.tags.table)) d.tags.table = cleanNums(v.tags.table);
         }
         ['methods', 'discounts', 'units'].forEach(function (k) { if (Array.isArray(v[k]) && v[k].length) d[k] = v[k]; });
+        if (v.policies && typeof v.policies === 'object') {
+          ['privacy', 'terms', 'refund'].forEach(function (k) { if (typeof v.policies[k] === 'string') d.policies[k] = v.policies[k].slice(0, 6000); });
+          var pv = Math.floor(Number(v.policies.v)); if (isFinite(pv) && pv > 0) d.policies.v = pv;
+        }
+        if (v.stock && typeof v.stock === 'object') {
+          ['waste', 'adj'].forEach(function (k) { if (Array.isArray(v.stock[k])) d.stock[k] = v.stock[k].map(function (x) { return String(x == null ? '' : x).trim().slice(0, 40); }).filter(Boolean).slice(0, 30); });
+          if (v.stock.min && typeof v.stock.min === 'object' && !Array.isArray(v.stock.min)) Object.keys(v.stock.min).forEach(function (k) { var n = Number(v.stock.min[k]); if (isFinite(n) && n > 0) d.stock.min[k] = n; });
+        }
         if (v.discRules && typeof v.discRules === 'object') {
           if (typeof v.discRules.stack === 'boolean') d.discRules.stack = v.discRules.stack;
           var lp = Number(v.discRules.limitPct); if (isFinite(lp) && lp >= 0 && lp <= 100) d.discRules.limitPct = lp;

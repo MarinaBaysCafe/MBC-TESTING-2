@@ -113,6 +113,14 @@
     var S = window.MBShift; if (!S || S.__sheetsHooked) return; S.__sheetsHooked = true;
     var del = S.deleteSale, delShift = S.deleteShift;
     if (typeof del === 'function') S.deleteSale = function (id) { var r = del.apply(S, arguments); if (r) { noteDeleted([id]); kick(); } return r; };
+    var rest = S.restoreSale, restShift = S.restoreShift;
+    // a restored order is sent again as a normal order (and no longer marked Deleted in the sheet)
+    function noteRestored(ids) { var sent = get(SENT, {}), d = get(DEL, []); ids.forEach(function (id) { var i = d.indexOf(id); if (i > -1) d.splice(i, 1); delete sent[id]; }); put(DEL, d); put(SENT, sent); }
+    if (typeof rest === 'function') S.restoreSale = function (id) { var r = rest.apply(S, arguments); if (r) { noteRestored([id]); kick(); } return r; };
+    if (typeof restShift === 'function') S.restoreShift = function (no) {
+      var ids = []; try { ids = S.deleted().sales.filter(function (x) { return x.shift === no; }).map(function (x) { return x.id; }); } catch (e) {}
+      var r = restShift.apply(S, arguments); if (r) { noteRestored(ids); kick(); } return r;
+    };
     if (typeof delShift === 'function') S.deleteShift = function (no) {
       var ids = []; try { ids = S.salesOf(no).map(function (s) { return s.id; }); } catch (e) {}
       var r = delShift.apply(S, arguments); if (r) { noteDeleted(ids); kick(); } return r;

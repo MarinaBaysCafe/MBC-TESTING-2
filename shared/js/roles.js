@@ -94,6 +94,7 @@
     label: label,
     limited: limited,
     email: function () { return rec.email || ''; },
+    savedAt: function () { return +rec.t || 0; },   // when the role was last confirmed by the staff list (cloud.js looks it up again only when this is old)
     /* called by cloud.js after sign in, with the role found in the staff list */
     set: function (email, r) {
       var was = limited();
