@@ -26,3 +26,13 @@ Update on 7 December 2026: reset also clears kitchen tickets
 
 Reset of sales and shifts now also empties the kitchen list (KEYS.kitchen, marinabays_kitchen_v1), so the kitchen board does not show orders that were reset. Files touched: apps/data/index.html. Data touched: marinabays_kitchen_v1 (on that reset only).
 Before you rely on it: reset on a test phone and check the kitchen board is empty.
+
+Update on 8 December 2026: free reads, Phase 1. The Data page now uses data-listen="none": it opens no listener. A restore or reset still uploads through the normal upload (the cloud version is checked first). A list this phone never read is read once. Files touched: apps/data/index.html. Before you rely on it: restore a backup on a test phone and check the changes reach the other phone after it opens Sync and presses Sync now.
+
+Update on 10 December 2026 (hardening Phase 0, safety net): New Problems found list (order or shift, the reason, and a button to download the broken records; nothing is deleted). The backup button now saves the file, reads it back, and says how many orders, closed shifts and how much money it holds, and that it matches this device. If the file did not match, it is not given out and a message says so.
+
+Update on 11 December 2026 (hardening Phase 1, sales can never be erased): New Deleted list (orders and shifts, who, when, why) with Restore (Manager PIN). Start fresh now moves sales and shifts to Deleted instead of erasing them, asks for a reason and the Manager PIN, and is refused while a shift is open. New Test mode switch. Restore from a backup shows a preview and merges. The vault no longer treats a deleted order as missing.
+
+Update on 11 December 2026 (hardening Phase 2, inventory that follows every sale): Restore preview now also says how many stock movements will be added (none are ever removed). Start fresh does not touch stock movements.
+
+Update on 13 December 2026 (hardening Phase 3, reports, receipts and legal): New Customer names tool: find the orders with a name and remove the name (sales stay), with a reason and the Manager PIN. The name is not written to the activity log.

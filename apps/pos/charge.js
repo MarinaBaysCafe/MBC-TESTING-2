@@ -6,7 +6,7 @@
   function init(ctx) {
     var D = window.MBData, esc = D.esc, S = window.MBShift, MM = window.MBMoney, $ = ctx.$, money = ctx.money, CFG = ctx.CFG;
     var PAY_KEY = 'marinabays_lastpay_v1';
-    var pay = null, lastSale = null, charging = false;
+    var pay = null, lastSale = null, charging = false, oidRec = null;      // oidRec: the order id kept for this exact order, so a retry saves the same order, never a second one
     var printed = {}, kTimer = 0;     // printed: which copies of the last sale were printed (bar, kit); kTimer: the kitchen status check
     /* Big money safety. Typed amounts are read with amt(): a number, never below 0, never above MAXAMT (so a slip of the finger like 5000000 is caught,
        not saved). Large orders and large change ask "is this right?" before the sale is saved. */
@@ -291,7 +291,7 @@
         var x = pay.ids[id] || {};
         ids.push({ type: id, name: String(x.name || '').trim(), id: String(x.id || '').trim() });
       });
-      charging = true;
+      charging = true; var goBtn = $('payGo'); if (goBtn) goBtn.disabled = true;
       try {
         if (!(await confirmBox('Read the order back', readBackHtml(cart, n), 'Yes, that is right'))) return;
         if (!(await confirmBox('Confirm payment', payHtml(n), 'Charge'))) return;
@@ -320,12 +320,17 @@
           return { id: m.id, name: m.name, cash: m.id === 'cash', amt: m.id === 'cash' ? n.tend : amt, ref: (m.id === 'cash' || !(amt > 0)) ? '' : String(pay.ref[m.id] || '').trim() };
         });
         var fixing = ctx.fixing(), removed = ctx.removed();
-        var sale = S.makeSale(cart, { disc: n.d, discs: n.recs, lineDisc: n.lineDisc, splits: splits, type: ctx.orderType(), cust: ctx.cust(), ids: ids, vat: n.vat, bp: tg.bp, tb: tg.tb, own: pay.owner });
+        var sig = JSON.stringify(cart) + '|' + n.net + '|' + n.tend + '|' + JSON.stringify(n.amts || {});
+        if (!oidRec || oidRec.sig !== sig) oidRec = { sig: sig, id: S.newId('sale') };
+        var sale = S.makeSale(cart, { oid: oidRec.id, disc: n.d, discs: n.recs, lineDisc: n.lineDisc, splits: splits, type: ctx.orderType(), cust: ctx.cust(), ids: ids, vat: n.vat, bp: tg.bp, tb: tg.tb, own: pay.owner });
         if (fixing) sale.fix = fixing.id;
         if (removed.length) sale.removed = removed.slice(0, 30);     // items taken out of the order before it was paid
         if (!S.addSale(sale)) { D.toast('Could not save the sale. The phone storage is full. The order is still here. Save a backup in Data and free some space.'); return; }
-        if (manual) MBGuard.log('Manual discount', (sale.rno || 'Order ' + sale.n) + ' · discount ' + money(n.d) + ' of ' + money(n.gross), why);
-        sale.lines.forEach(function (l) { if (l.disc && !l.di) MBGuard.log('Manual discount', (sale.rno || 'Order ' + sale.n) + ' · ' + l.name + ' · -' + money(l.disc), l.dr || ''); });
+        oidRec = null;
+        // one short warning when this order took an item down to its low limit. It never stops or slows the sale (local data only, after the order is saved).
+        try { var crs = window.MBStock ? MBStock.crossings(sale) : []; if (crs.length) setTimeout(function () { D.toast('Low stock: ' + crs.slice(0, 3).map(function (c) { return MBStock.label(c.key).replace(/^[^·]*· /, ''); }).join(', ') + (crs.length > 3 ? ' and more' : '') + '. Tell a manager.'); }, 1200); } catch (e) {}
+        if (manual) MBGuard.log('Manual discount', (sale.rno || 'Order ' + sale.n) + ' · discount ' + money(n.d) + ' of ' + money(n.gross), why, { before: { discount: 0, net: n.gross }, after: { discount: n.d, net: sale.net } });
+        sale.lines.forEach(function (l) { if (l.disc && !l.di) MBGuard.log('Manual discount', (sale.rno || 'Order ' + sale.n) + ' · ' + l.name + ' · -' + money(l.disc), l.dr || '', { before: { line: money(l.price * l.qty) }, after: { line: money(l.price * l.qty - l.disc) } }); });
         if (fixing && !S.markCorrected(fixing.id, true, true)) D.toast('New order saved, but the old one could not be marked corrected. Mark it corrected in Orders.');
         var kr = window.MBKitchen ? MBKitchen.send(sale) : { ok: true };
         if (!kr.ok) D.toast('The kitchen ticket could not be saved. Storage may be full.');
@@ -333,11 +338,11 @@
         ctx.setMode('done'); renderDone();
         var cash = S.cashOf(sale) > 0;
         if (cfg.autoPrint) {
-          MBPrinter.print('pos', function (p) { S.saleReceipt(p, sale); }, { sale: true, cash: cash }).then(function (m) { if (m) D.toast(m); }).catch(function () {});
+          MBPrinter.print('pos', function (p) { S.saleReceipt(p, sale); }, { sale: true, cash: cash }).then(function (m) { if (m) { D.toast(m); if (window.MBPrintQ) MBPrintQ.fail(sale.id, 'sale', m); } else if (window.MBPrintQ) MBPrintQ.ok(sale.id, 'sale'); }).catch(function (e) { if (window.MBPrintQ) MBPrintQ.fail(sale.id, 'sale', e && e.message); });      // the order is already saved; a receipt that did not print waits in the print queue
         }
         // drawer printers that are not printing this receipt still open the drawer
         if (MBPrinter.hasDrawer()) MBPrinter.openDrawer({ cash: cash, skipReceiptPrinters: cfg.autoPrint }).then(function (m) { if (m) D.toast(m); }).catch(function () {});
-      } finally { charging = false; }
+      } finally { charging = false; var gb2 = $('payGo'); if (gb2 && gb2.isConnected) gb2.disabled = false; }
     }
     function copyLabel(k) {
       var base = k === 'bar' ? 'Print Bar Copy' : 'Print Kitchen Copy';
@@ -401,7 +406,9 @@
     }
     async function printSale(btn) {
       var old = btn.textContent; btn.disabled = true; btn.textContent = 'Printing...';
-      try { var m = await MBPrinter.print('pos', function (p) { S.saleReceipt(p, lastSale); }); if (m) D.toast(m); }
+      // an order whose first print failed is printed as the original; one that was printed already is marked REPRINT (a copy)
+      var queued = window.MBPrintQ && MBPrintQ.has(lastSale.id, 'sale'), sid = lastSale.id;
+      try { var m = await MBPrinter.print('pos', function (p) { if (!queued) p.center('*** REPRINT ***'); S.saleReceipt(p, lastSale); }); if (m) { D.toast(m); if (window.MBPrintQ) MBPrintQ.fail(sid, 'sale', m); } else if (window.MBPrintQ) MBPrintQ.ok(sid, 'sale'); }
       finally { btn.disabled = false; btn.textContent = old; }
     }
     function openStart() {

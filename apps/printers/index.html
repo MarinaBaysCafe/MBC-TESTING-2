@@ -9,7 +9,7 @@
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/util.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
-<script src="../../shared/js/cloud.js" data-uses=""></script>
+<script src="../../shared/js/cloud.js" data-uses="" data-listen="none"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="author" content="Marina Bay's Cafe">
 <meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
@@ -107,6 +107,11 @@
       <p class="help">Printed on POS order and sales receipts. Saved on this device only, so set them on each phone or tablet that prints. Leave a box empty to leave that line off.</p>
       <div class="block"><label for="rAddr">Address</label><textarea autocomplete="off" class="field" id="rAddr" rows="3" maxlength="200"></textarea></div>
       <div class="block"><label for="rTin">TIN</label><input class="field full" id="rTin" type="text" maxlength="30" autocomplete="off"></div>
+      <div class="block"><label for="rPermit">Permit number</label><small>Printed only when you fill it in.</small><input class="field full" id="rPermit" type="text" maxlength="60" autocomplete="off"></div>
+      <div class="block"><label for="rAccred">Accreditation number</label><small>Printed only when you fill it in.</small><input class="field full" id="rAccred" type="text" maxlength="60" autocomplete="off"></div>
+      <div class="block"><label for="rSerial">Machine or serial number</label><small>Printed only when you fill it in.</small><input class="field full" id="rSerial" type="text" maxlength="60" autocomplete="off"></div>
+      <div class="block"><label for="rIssued">Date issued</label><small>Printed only when you fill it in.</small><input class="field full" id="rIssued" type="text" maxlength="30" autocomplete="off"></div>
+      <div class="block"><label for="rExtra">Other legal lines</label><small>One line per row. Printed under the TIN only when filled in.</small><textarea autocomplete="off" class="field" id="rExtra" rows="2" maxlength="160"></textarea></div>
       <div class="block"><label for="rPhone">Phone</label><input class="field full" id="rPhone" type="text" maxlength="30" autocomplete="off"></div>
       <div class="block"><label for="rEmail">Email</label><input class="field full" id="rEmail" type="text" maxlength="60" autocomplete="off"></div>
       <div class="block"><label for="rThanks">Thank you lines</label><small>One line per row, printed at the bottom.</small><textarea autocomplete="off" class="field" id="rThanks" rows="3" maxlength="160"></textarea></div>
@@ -130,6 +135,8 @@
 <script src="../../shared/js/menu-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/vault.js"></script>
+<script src="../../shared/js/version.js"></script>
+<script src="../../shared/js/problems.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
 <script>
@@ -291,13 +298,14 @@
     $('rShop').value = S.receipt.shop || ''; $('rDetails').value = S.receipt.details || ''; $('rFooter').value = S.receipt.footer || '';
     var c = window.MBShift.cafe();
     $('rAddr').value = c.address; $('rTin').value = c.tin; $('rPhone').value = c.phone; $('rEmail').value = c.email; $('rThanks').value = c.thanks;
+    $('rPermit').value = c.permit; $('rAccred').value = c.accred; $('rSerial').value = c.serial; $('rIssued').value = c.issued; $('rExtra').value = c.extra;
     paintPreview();
   }
-  [['rAddr', 'address'], ['rTin', 'tin'], ['rPhone', 'phone'], ['rEmail', 'email'], ['rThanks', 'thanks']].forEach(function (m) {
+  [['rAddr', 'address'], ['rTin', 'tin'], ['rPhone', 'phone'], ['rEmail', 'email'], ['rThanks', 'thanks'], ['rPermit', 'permit'], ['rAccred', 'accred'], ['rSerial', 'serial'], ['rIssued', 'issued'], ['rExtra', 'extra']].forEach(function (m) {
     $(m[0]).addEventListener('input', function () { S.receipt[m[1]] = $(m[0]).value; P.save(); paintPreview(); });
   });
   $('rReset').onclick = function () {
-    ['address', 'tin', 'phone', 'email', 'thanks'].forEach(function (k) { delete S.receipt[k]; });
+    ['address', 'tin', 'phone', 'email', 'thanks', 'permit', 'accred', 'serial', 'issued', 'extra'].forEach(function (k) { delete S.receipt[k]; });
     P.save(); paintReceipt();
   };
   [['rShop', 'shop'], ['rDetails', 'details'], ['rFooter', 'footer']].forEach(function (m) {

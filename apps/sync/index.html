@@ -8,7 +8,7 @@
 <script src="../../shared/js/roles.js"></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
-<script src="../../shared/js/cloud.js" data-uses=""></script>
+<script src="../../shared/js/cloud.js" data-uses="" data-listen="none"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="author" content="Marina Bay's Cafe">
 <meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
@@ -55,11 +55,17 @@
       <div class="actions"><button class="text-btn danger" id="resync">Re-sync this phone from the cloud</button></div>
     </section>
 
+    <!-- what this phone costs in free reads -->
+    <div class="sect">This phone and the free reads</div>
+    <div class="msg" id="memWarn" hidden></div>
+    <div id="usage"></div>
+
     <div class="sect">How it works</div>
     <div class="about">
       <p>Every change is saved on the phone first, so the apps work without internet. When there is a connection, changes are copied to the cloud and the other phones get them.</p>
       <p>Menu, sales, shifts, the daily inventory sheets, settings (payment methods, discounts, units), recipes, counted cash, and expenses are synced. Printer settings, the PIN, and the open order stay on each phone.</p>
       <p>If two phones change the same item, the one saved last wins. When another phone changes something you are looking at, a bar at the top asks you to refresh.</p>
+      <p>This page does not watch the cloud, which saves the free daily reads. Tap Sync now to read what the other phones changed. Each other page watches only the lists it shows.</p>
     </div>
   </main>
 </div>
@@ -69,7 +75,7 @@
 <script>
 (function () {
   var C = window.MBCloud, D = window.MBData, $ = function (id) { return document.getElementById(id); };
-  var LABEL = { sales: 'Sales', shifts: 'Shifts', menu: 'Menu', inventory: 'Old stock list', recipes: 'Recipes', counter: 'Money counter', expenses: 'Expenses', config: 'Settings', invlog: 'Old inventory record', dailyinv: 'Daily inventory' };
+  var LABEL = { sales: 'Sales', shifts: 'Shifts', menu: 'Menu', inventory: 'Old stock list', recipes: 'Recipes', counter: 'Money counter', expenses: 'Expenses', config: 'Settings', invlog: 'Old inventory record', dailyinv: 'Daily inventory', avail: 'Out of stock', kitchen: 'Kitchen tickets', stockmv: 'Stock movements' };
   function when(t) { return t ? new Date(t).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
 
   // the role found in the staff list (owner, manager, cashier), kept by roles.js
@@ -87,13 +93,29 @@
     else { t = 'Syncing...'; sub = 'Signed in as ' + s.user + roleText() + '.'; }
     $('sTitle').textContent = t; $('sSub').textContent = sub;
     if (on) {
-      var p = C.pending(), h = '';
+      var p = C.pending(), u = C.usage(), h = '';
       C.names.forEach(function (n) {
-        h += '<div class="prow static"><div class="what"><b>' + LABEL[n] + '</b></div><div class="r">' +
+        var L = u.lists[n], full = !L.init ? 'Not downloaded yet' : L.fullAt ? 'Last full download ' + when(L.fullAt) : 'Downloaded before this update (time not known)';
+        h += '<div class="prow static"><div class="what"><b>' + LABEL[n] + '</b><span class="s">' + full + '</span></div><div class="r">' +
           (p[n] ? p[n] + ' waiting to upload' : 'All saved') + '</div></div>';
       });
       $('list').innerHTML = h;
     }
+    paintUsage();
+  }
+
+  // reads counted on this phone today, the lists this page watches, and a warning when the phone forgot what it has downloaded
+  function paintUsage() {
+    var u = C.usage(), w = $('memWarn'), listening = u.listening.map(function (n) { return LABEL[n]; });
+    w.hidden = !u.memoryLost;
+    if (u.memoryLost) w.textContent = 'This phone has saved data but no saved sync memory (marinabays_sync_v2)' + (u.noMemory ? '' : ' for ' + u.unsaved.map(function (n) { return LABEL[n]; }).join(', ')) +
+      '. That makes it download every list again on every page, which uses many of the free reads. Tap Sync now while online. If this message stays, the phone storage may be full: save a backup on the Data page, then free some space.';
+    $('usage').innerHTML =
+      '<div class="prow static"><div class="what"><b>Reads counted today</b><span class="s">Counted by this phone only, from the daily reset (about 4 PM Philippine time). The free plan allows 50,000 a day for all phones together.</span></div><div class="r">' + u.reads.toLocaleString('en-PH') + '</div></div>' +
+      (function () { var k = window.MBCloud.clock ? window.MBCloud.clock() : null; return k ? '<div class="prow static"><div class="what"><b>Phone clock</b><span class="s">' + (k.known ? (k.warn ? 'About ' + k.minutes + ' minutes ' + (k.ahead ? 'ahead of' : 'behind') + ' the server. Set the date and time to automatic.' : 'Matches the server time (checked from the cloud, no extra reads).') : 'Not checked yet. It is checked after this phone syncs.') + '</span></div><div class="r">' + (k.warn ? 'Off' : k.known ? 'OK' : '-') + '</div></div>' : ''; })() +
+      '<div class="prow static"><div class="what"><b>Writes counted today</b><span class="s">Counted by this phone only. The free plan allows 20,000 a day for all phones together.</span></div><div class="r">' + (u.writes || 0).toLocaleString('en-PH') + '</div></div>' +
+      '<div class="prow static"><div class="what"><b>Low data mode</b><span class="s">' + (u.low ? 'On: past ' + u.soft.toLocaleString('en-PH') + ' reads, so this phone watches only the kitchen tickets and the out of stock list. Tap Sync now to read the rest.' : 'Off: it starts at ' + u.soft.toLocaleString('en-PH') + ' reads a day.') + '</span></div><div class="r">' + (u.low ? 'On' : 'Off') + '</div></div>' +
+      '<div class="prow static"><div class="what"><b>Lists this page is watching</b><span class="s">' + (listening.length ? listening.join(', ') : 'None. This page only reads when you tap Sync now. Other pages watch only the lists they show.') + '</span></div><div class="r">' + listening.length + '</div></div>';
   }
   C.onStatus(paint);
   setInterval(paint, 4000);
@@ -114,7 +136,16 @@
     b.disabled = false; paint();
   };
   $('signOut').onclick = async function () { await C.signOut(); paint(); D.toast('Signed out'); };
-  $('syncNow').onclick = function () { C.syncNow(); D.toast('Syncing'); setTimeout(paint, 1500); };
+  // This page does not watch the cloud. The button reads every list ONE time, uploads what waits, and stops.
+  $('syncNow').onclick = async function () {
+    var b = $('syncNow'); if (b.disabled) return;
+    b.disabled = true; D.toast('Reading from the cloud...');
+    try {
+      var r = await C.pullNow();
+      D.toast(r.failed ? 'Could not read ' + r.failed + ' of ' + (r.ok + r.failed) + ' lists. Try again.' : 'Up to date');
+    } catch (e) { D.toast('Could not sync. Try again.'); }
+    b.disabled = false; paint();
+  };
   $('resync').onclick = function () {
     if (confirm('Take the cloud version of every item that exists there? Items that only exist on this phone are kept and uploaded. Changes on this phone to items that are already in the cloud are replaced.')) {
       C.resync(); D.toast('Re-syncing');

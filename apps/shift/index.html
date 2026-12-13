@@ -82,10 +82,14 @@
 <script src="../../shared/js/inventory-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/vault.js"></script>
+<script src="../../shared/js/version.js"></script>
+<script src="../../shared/js/problems.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/sheets.js"></script>
 <script src="../../shared/js/guard.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
+<script src="../../shared/js/money.js"></script>
+<script src="../../shared/js/reports.js"></script>
 <script src="../../shared/js/backup.js"></script>
 <script>
 (function () {
@@ -152,7 +156,7 @@
       var r = S.report(cur);
       h += '<div class="state open"><b>Shift ' + esc(cur.no) + ' is open</b><span>Since ' + esc(S.fmtDT(cur.openedAt)) + (cur.openedBy ? ' · ' + esc(cur.openedBy) : '') + ' · ' + esc(cur.pos) + '</span></div>' +
         (LIM ? '<div class="mini">Count the cash in the drawer, then end the shift. The totals are for the manager.</div>' : reportHtml(r)) +
-        '<div class="actions">' + (LIM ? '' : '<button class="secondary" id="printLive">Print current report</button>') + '<button class="primary" id="endBtn">End shift</button></div>';
+        '<div class="actions">' + (LIM ? '' : '<button class="secondary" id="printLive">Print current report</button>') + '<button class="secondary" id="xBtn">X-read</button><button class="primary" id="endBtn">End shift</button></div>';
     }
     $('shiftBody').innerHTML = h;
   }
@@ -165,6 +169,25 @@
       S.start(parseFloat(v), $('stBy').value); D.toast('Shift started'); paintShift();
     } else if (t.id === 'printLive') { var r = liveReport(); if (r) printReport(r); }
     else if (t.id === 'endBtn') openEnd();
+    else if (t.id === 'xBtn') openXread();
+  });
+
+  /* ---------- X-read: the report so far, the shift stays open. A cashier phone gets the blind version (no cash figures). ---------- */
+  var xShown = null;
+  function openXread() {
+    var x = MBReports.xread(LIM); if (!x) return; xShown = x;
+    var h = '<h3>X-read</h3><div class="mini">The shift is still open. This is not a final report.' + (x.blind ? ' Cash figures are for the manager.' : '') + '</div>' +
+      '<div class="sect">Sales so far</div>' + row('Orders', String(x.orders)) + row('Items sold', String(x.items)) + row('Gross sales', N(x.gross), 1) + row('Corrected orders', N(x.corrected)) + row('Discounts', N(x.discounts), 0, x.discountCount + (x.discountCount === 1 ? ' order' : ' orders')) + row('Net sales', N(x.net), 1) + row('E-wallet', N(x.ewallet));
+    if (x.byMethod.length) h += '<div class="sect">By payment method</div>' + x.byMethod.map(function (m) { return row(m.name, N(m.amt)); }).join('');
+    if (!x.blind) h += '<div class="sect">Cash drawer so far</div>' + row('Starting cash', N(x.startCash)) + row('Cash payments', N(x.cashPayments)) + row('Paid out (cash expenses)', N(x.paidOut)) + row('Expected cash now', N(x.expected), 1);
+    h += '<div class="sect">Items sold</div>' + (x.itemRows.length ? x.itemRows.map(function (i) { return row(i.name, String(i.qty), 0, i.sizes.length > 1 ? i.sizes.map(function (z) { return (z.opt || 'Regular') + ' ' + z.qty; }).join(', ') : ''); }).join('') : '<div class="none">Nothing sold yet.</div>');
+    h += '<div class="actions"><button class="secondary" id="xPrint">Print X-read</button><button class="primary" data-close>Close</button></div>';
+    $('sheet').innerHTML = h; openSheet();
+    try { MBGuard.log('X-read', 'Shift ' + x.no + ' · ' + x.orders + ' orders' + (x.blind ? ' · blind' : ''), ''); } catch (e) {}
+  }
+  $('sheet').addEventListener('click', async function (e) {
+    if (e.target.id !== 'xPrint' || !xShown) return;
+    var m = await MBPrinter.print('shift', function (p) { MBReports.xReadSlip(p, xShown); }); if (m) D.toast(m);
   });
 
   /* ---------- end shift ---------- */
@@ -201,6 +224,9 @@
     if (id === 'enOnly' || id === 'enPrint') {
       var v = $('enActual').value.trim();
       if (v === '' || isNaN(parseFloat(v)) || parseFloat(v) < 0) { D.toast('Enter the actual cash amount'); $('enActual').focus(); return; }
+      var cb = S.closeBlockers();
+      if (cb.held) { D.toast(cb.held + (cb.held === 1 ? ' order is' : ' orders are') + ' still held in the POS. Charge or delete ' + (cb.held === 1 ? 'it' : 'them') + ' first.'); return; }
+      if (cb.printing) { D.toast('A receipt is still printing. Wait a moment, then end the shift.'); return; }
       var cw = S.syncWarning('close'); if (cw && !(await S.ask(cw, 'End anyway', 'End the shift?'))) return;
       var takeOut = true;
       var r = S.close($('enBy').value, parseFloat(v));
@@ -217,16 +243,18 @@
       if (rs && rp.ok) {
         var g1 = await MBGuard.ask({ title: 'Mark order ' + rs.n + ' corrected', detail: N(rs.net) + ' will be left out of the sales totals.' });
         if (!g1.ok) return;
-        if (S.markCorrected(saleId, rp.stock)) { MBGuard.log('Corrected', (rs.rno || 'Order ' + rs.n) + ' · ' + N(rs.net), [rp.reason, g1.reason].filter(Boolean).join(' · ')); closeSheet(); paintSales(); D.toast('Order marked corrected'); }
+        if (S.markCorrected(saleId, rp.stock)) { MBGuard.log('Corrected', (rs.rno || 'Order ' + rs.n) + ' · ' + N(rs.net), [rp.reason, g1.reason].filter(Boolean).join(' · '), { before: { status: 'active', pay: rs.pay, net: rs.net }, after: { status: 'corrected' } }); closeSheet(); paintSales(); D.toast('Order marked corrected'); }
         else D.toast('Could not mark this order corrected. Storage may be full.');
       }
     } else if (id === 'saleDel') {
       var ds = S.sales().filter(function (x) { return x.id === saleId; })[0];
-      if (ds && await S.ask('It is removed from sales and from this shift. To keep it on file as Corrected, use Mark corrected instead.', 'Delete order', 'Delete order ' + ds.n + ' (' + N(ds.net) + ') for good?')) {
-        var g2 = await MBGuard.ask({ title: 'Delete order ' + ds.n, detail: N(ds.net) + ' will be removed completely.' });
+      if (ds) {
+        var dp = await S.deletePrompt({ title: 'Delete order ' + ds.n + ' (' + N(ds.net) + ')', detail: 'It stays on file as Deleted and is left out of sales, the drawer and reports. A manager can bring it back. To keep it as Corrected instead, use Mark corrected.', ok: 'Delete order' });
+        if (!dp.ok) return;
+        var g2 = await MBGuard.ask({ title: 'Delete order ' + ds.n, detail: N(ds.net) + ' will be marked Deleted.' });
         if (!g2.ok) return;
-        var lbl = (ds.rno || 'Order ' + ds.n) + ' · ' + N(ds.net);
-        if (S.deleteSale(saleId)) { MBGuard.log('Delete order', lbl, g2.reason); closeSheet(); paintSales(); D.toast('Order deleted'); } else D.toast('Could not delete this order');
+        var lbl = (ds.rno || 'Order ' + ds.n) + ' · ' + N(ds.net), why2 = [dp.reason, g2.reason].filter(Boolean).join(' · ');
+        if (S.deleteSale(saleId, { by: (S.current() || {}).openedBy, why: why2, mgr: g2.mgr })) { MBGuard.log('Delete order', lbl, why2, { before: { status: 'active', net: ds.net, pay: ds.pay }, after: { status: 'deleted' } }); closeSheet(); paintSales(); D.toast('Order deleted'); } else D.toast('Could not delete this order');
       }
     } else if (id === 'salePrint') {
       var s = S.sales().filter(function (x) { return x.id === saleId; })[0];
@@ -293,12 +321,13 @@
   $('detailDel').onclick = async function () {
     if (!shown || !shown.closedAt) return;
     var no = shown.no, n = S.salesOf(no).length;
-    if (!(await S.ask('Expenses and the money counter are not touched. This cannot be undone.', 'Delete shift', 'Delete Shift ' + no + ' and its ' + n + (n === 1 ? ' order' : ' orders') + ' (' + N(shown.net) + ' net) for good?'))) return;
-    if (!(await S.ask('Download a backup first if you are not sure.', 'Delete shift', 'Last check: really delete Shift ' + no + '?'))) return;
-    var gd = await MBGuard.ask({ title: 'Delete Shift ' + no, detail: n + (n === 1 ? ' order' : ' orders') + ' and the shift report will be removed.' });
+    var dps = await S.deletePrompt({ title: 'Delete Shift ' + no + ' and its ' + n + (n === 1 ? ' order' : ' orders') + ' (' + N(shown.net) + ' net)', detail: 'They stay on file as Deleted and are left out of every report. Expenses and the money counter are not touched. A manager can bring them back.', ok: 'Delete shift' });
+    if (!dps.ok) return;
+    var gd = await MBGuard.ask({ title: 'Delete Shift ' + no, detail: n + (n === 1 ? ' order' : ' orders') + ' and the shift report will be marked Deleted.' });
     if (!gd.ok) return;
-    MBGuard.log('Delete shift', 'Shift ' + no + ' · ' + n + ' orders · ' + N(shown.net) + ' net', gd.reason);
-    if (S.deleteShift(no)) { shown = null; D.toast('Shift ' + no + ' deleted'); show('hist'); paintHist(); } else D.toast('Could not delete this shift');
+    var whyS = [dps.reason, gd.reason].filter(Boolean).join(' · ');
+    MBGuard.log('Delete shift', 'Shift ' + no + ' · ' + n + ' orders · ' + N(shown.net) + ' net', whyS, { before: { status: 'active', orders: n, net: shown.net }, after: { status: 'deleted' } });
+    if (S.deleteShift(no, { by: (gd.mgr ? 'Manager' : ''), why: whyS, mgr: gd.mgr })) { shown = null; D.toast('Shift ' + no + ' deleted'); show('hist'); paintHist(); } else D.toast('Could not delete this shift');
   };
 
   /* ---------- more ---------- */

@@ -8,7 +8,7 @@
 <script src="../../shared/js/roles.js" data-manager-only></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
-<script src="../../shared/js/cloud.js" data-uses=""></script>
+<script src="../../shared/js/cloud.js" data-uses="" data-listen="none"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="author" content="Marina Bay's Cafe">
 <meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
@@ -45,12 +45,32 @@
     <button class="prow" id="vaultRestore" hidden><div class="what"><b>Put back missing orders</b><span class="s" id="vaultRestoreSub"></span></div><i>&#8250;</i></button>
     <button class="prow" id="vaultDownload" hidden><div class="what"><b>Download the safety copy</b><span class="s">Every order kept in the safety copy, in one file</span></div><i>&#8250;</i></button>
 
+    <div class="sect">Problems found</div>
+    <p class="sub-note" id="probInfo" role="status">Checking...</p>
+    <div id="probList"></div>
+    <button class="prow" id="probDownload" hidden><div class="what"><b>Download the broken records</b><span class="s">One file with the records that are left out. They are kept on this device, nothing is deleted.</span></div><i>&#8250;</i></button>
+
+    <div class="sect">Customer names</div>
+    <p class="sub-note">A customer can ask you to remove their name. Type the name, see how many orders have it, then remove it. The sales stay, only the name goes. Backups saved earlier still have the name.</p>
+    <div class="form"><div class="fr"><label for="custQ">Name</label><input id="custQ" type="text" maxlength="40" autocomplete="off" placeholder="at least 2 letters"></div></div>
+    <p class="msg" id="custInfo" role="status"></p>
+    <button class="prow" id="custGo" hidden><div class="what"><b>Remove this name from these orders</b><span class="s">Asks for a reason and the Manager PIN. Money is not changed.</span></div><i>&#8250;</i></button>
+
+    <div class="sect">Deleted</div>
+    <p class="sub-note" id="delInfo" role="status">Nothing is deleted.</p>
+    <div id="delList"></div>
+
+    <div class="sect">Test mode</div>
+    <p class="sub-note" id="testInfo" role="status"></p>
+    <button class="prow" id="testToggle"><div class="what"><b id="testToggleT">Turn on Test mode</b><span class="s" id="testToggleS">Orders made in Test mode have their own receipt numbers (T-000001) and are kept out of the real sales and reports. Needs no open shift.</span></div><i>&#8250;</i></button>
+
     <div class="sect">Backup</div>
     <div class="frow"><label for="backupPw">Backup password (optional)</label><input class="field" id="backupPw" type="password" autocomplete="new-password" placeholder="6 or more characters, or leave empty"></div>
     <p class="sub-note">With a password the backup file is locked, so a lost phone or a shared file cannot be read. Keep the password safe. Nobody can open the file without it, not even us. To restore a locked file, type its password in this box first.</p>
-    <button class="prow" id="backup"><div class="what"><b>Save a backup of everything</b><span class="s">Everything saved on this device in one file: menu, inventory, recipes, sales, shifts, counts, expenses, settings. The PIN is not included.</span></div><i>&#8250;</i></button>
+    <button class="prow" id="backup"><div class="what"><b>Save a backup of everything</b><span class="s">Everything saved on this device in one file: menu, inventory, recipes, sales, shifts, counts, expenses, settings. The PIN is not included. The file is read back and checked against this device before you get it.</span></div><i>&#8250;</i></button>
     <button class="prow" id="restore"><div class="what"><b>Restore from a backup</b><span class="s">Checks the file first, then replaces the data on this device with it</span></div><i>&#8250;</i></button>
     <button class="prow" id="undoRestore" hidden><div class="what"><b>Undo the last restore</b><span class="s" id="undoSub"></span></div><i>&#8250;</i></button>
+    <p class="sub-note" id="backupMsg" role="status" hidden></p>
     <p class="warn" id="restoreMsg" role="alert" hidden></p>
     <input type="file" id="file" accept=".json,application/json" hidden>
 
@@ -64,13 +84,13 @@
 
     <div class="sect">Start fresh</div>
     <p class="sub-note">Choose what to set back to zero. The menu items and recipes are kept unless you tick them.</p>
-    <label class="check"><input type="checkbox" id="rSales" checked> Sales and shifts (shift numbers start again at 1)</label>
+    <label class="check"><input type="checkbox" id="rSales" checked> Sales and shifts (moved to Deleted, a manager can bring them back. Shift and receipt numbers carry on)</label>
     <label class="check"><input type="checkbox" id="rCounter" checked> Money counter counts</label>
     <label class="check"><input type="checkbox" id="rExp" checked> Expenses</label>
     <label class="check"><input type="checkbox" id="rInv" checked> Inventory counts (every day's count is cleared, the item lists stay)</label>
     <label class="check"><input type="checkbox" id="rRec"> Recipes (deletes all of them)</label>
     <label class="check"><input type="checkbox" id="rMenu"> Menu (back to the starting menu and prices)</label>
-    <p class="warn" id="syncWarn" hidden>You are signed in to cloud sync. Resetting here also clears the same data on every other device.</p>
+    <p class="warn" id="syncWarn" hidden>You are signed in to cloud sync. Resetting here also marks the same sales and shifts Deleted on every other device.</p>
     <div class="frow"><label for="confirmText">Type RESET to confirm</label><input class="field" id="confirmText" type="text" autocomplete="off" autocapitalize="characters" placeholder="RESET"></div>
     <div class="actions"><button class="danger-btn" id="resetBtn" disabled>Set to zero</button></div>
     <div style="height:24px"></div>
@@ -82,7 +102,10 @@
 <script src="../../shared/js/inventory-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/storage-guard.js"></script>
+<script src="../../shared/js/guard.js"></script>
 <script src="../../shared/js/vault.js"></script>
+<script src="../../shared/js/version.js"></script>
+<script src="../../shared/js/problems.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/sheets.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
@@ -162,11 +185,15 @@
     if (u) $('undoSub').textContent = 'Puts back the data from before the restore of ' + new Date(u.t).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   }
   function say(msg) { $('restoreMsg').textContent = msg || ''; $('restoreMsg').hidden = !msg; }
+  function sayOk(msg) { $('backupMsg').textContent = msg || ''; $('backupMsg').hidden = !msg; }
   $('backup').onclick = async function () {
-    say(''); var pw = $('backupPw').value;
-    if (!pw) { MBBackup.save(); D.toast('Backup saved'); paintStats(); return; }
-    try { await MBBackup.saveLocked(pw); $('backupPw').value = ''; D.toast('Locked backup saved'); paintStats(); }
-    catch (e) { say(e.message || 'The locked backup could not be saved.'); }
+    say(''); sayOk(''); var pw = $('backupPw').value, b = $('backup'); b.disabled = true;
+    try {
+      var v = await MBBackup.saveChecked(pw);
+      if (!v.ok) { say('The backup was NOT saved. ' + v.error + ' Nothing on this device was changed.'); }
+      else { if (pw) $('backupPw').value = ''; sayOk('Backup saved and checked: ' + v.file.orders + (v.file.orders === 1 ? ' order' : ' orders') + ', ' + v.file.shifts + (v.file.shifts === 1 ? ' closed shift' : ' closed shifts') + ', ' + D.peso(v.file.centavos / 100) + ' in sales. The file matches this device.'); D.toast(pw ? 'Locked backup saved' : 'Backup saved'); }
+    } catch (e) { say(e.message || 'The backup could not be saved.'); }
+    b.disabled = false; paintStats();
   };
   $('restore').onclick = function () { say(''); $('file').click(); };
   $('file').onchange = function (e) {
@@ -182,7 +209,11 @@
       var c = MBBackup.check(text);
       if (!c.ok) { say(c.error); $('file').value = ''; return; }
       var when = String(c.savedAt || '').slice(0, 10), cloud = window.MBCloud && window.MBCloud.status().user;
-      var go = await S.ask('Replace the data on this device with this backup' + (when ? ' (saved ' + when : ' (') + ', ' + c.sales + (c.sales === 1 ? ' order' : ' orders') + ')? A copy of what is here now is kept so you can undo.' + (cloud ? ' You are signed in to cloud sync, so the restored data will also go to your other devices.' : ''), 'Restore', 'Restore this backup?');
+      var pv = MBBackup.preview(c), words = '';
+      if (pv && pv.orders) words += 'Orders: ' + pv.orders.add + ' will be added' + (pv.orders.takeFile ? ', ' + pv.orders.takeFile + ' updated from the backup' : '') + (pv.orders.keepHere ? ', ' + pv.orders.keepHere + ' kept because this device has a newer copy' : '') + '. Orders that are only on this device stay. ';
+      if (pv && pv.shifts) words += 'Shifts: ' + pv.shifts.add + ' will be added' + (pv.shifts.takeFile ? ', ' + pv.shifts.takeFile + ' updated' : '') + (pv.shifts.keepHere ? ', ' + pv.shifts.keepHere + ' kept (newer here)' : '') + '. ';
+      if (pv && pv.stock) words += 'Stock movements: ' + pv.stock.add + ' will be added (none are ever removed). ';
+      var go = await S.ask(words + 'Menu, settings and the other lists are replaced by the backup' + (when ? ' (saved ' + when + ')' : '') + '. A copy of what is here now is kept so you can undo.' + (cloud ? ' You are signed in to cloud sync, so the restored data will also go to your other devices.' : ''), 'Restore', 'Restore this backup?');
       if (!go) { $('file').value = ''; return; }
       var r = MBBackup.restore(c);
       if (!r.ok) { say(r.error); $('file').value = ''; return; }
@@ -200,12 +231,20 @@
 
   /* ---------- start fresh ---------- */
   $('confirmText').addEventListener('input', function () { $('resetBtn').disabled = $('confirmText').value.trim().toUpperCase() !== 'RESET'; });
-  $('resetBtn').onclick = function () {
-    var did = [];
-    var wipeVault = $('rSales').checked && window.MBVault ? window.MBVault.wipe() : Promise.resolve();      // the safety copy is set to zero too, or the old orders would come back as "missing"
+  $('resetBtn').onclick = async function () {
+    var did = [], soft = null;
     if ($('rSales').checked) {
-      localStorage.setItem(KEYS.sales, JSON.stringify({ sales: [] }));
-      localStorage.setItem(KEYS.shifts, JSON.stringify({ nextNo: 1, cur: null, hist: [] })); localStorage.setItem(KEYS.kitchen, JSON.stringify({ tickets: [] })); did.push('sales and shifts');
+      if (S.current()) { D.toast('A shift is open. Close it first, then start fresh.'); return; }
+      var dp = await S.deletePrompt({ title: 'Delete all sales and shifts', detail: 'Every closed shift and its orders move to Deleted. Nothing is erased, and a manager can bring a shift back. Receipt and shift numbers carry on.', ok: 'Delete all' });
+      if (!dp.ok) return;
+      var g = await MBGuard.ask({ title: 'Delete all sales and shifts', detail: 'They are marked Deleted and left out of every report.' });
+      if (!g.ok) return;
+      var why = [dp.reason, g.reason].filter(Boolean).join(' · ');
+      soft = S.deleteAll({ by: g.mgr ? 'Manager' : '', why: why, mgr: g.mgr });
+      if (!soft.ok) { D.toast(soft.why === 'open' ? 'A shift is open. Close it first.' : 'Could not mark everything Deleted. Nothing was erased. Storage may be full.'); return; }
+      MBGuard.log('Delete all sales and shifts', soft.shifts + ' shifts, ' + soft.orders + ' loose orders', why, { before: { status: 'active', shifts: soft.shifts }, after: { status: 'deleted' } });
+      try { localStorage.setItem(KEYS.kitchen, JSON.stringify({ tickets: [] })); } catch (e) {}
+      did.push('sales and shifts (moved to Deleted)');
     }
     if ($('rCounter').checked) { localStorage.setItem(KEYS.counter, JSON.stringify({})); did.push('counts'); }
     if ($('rExp').checked) {
@@ -220,11 +259,11 @@
     try { sessionStorage.removeItem('marinabays_cart_v1'); localStorage.removeItem('marinabays_cart_v1'); } catch (e) {}
     $('confirmText').value = ''; $('resetBtn').disabled = true;
     D.toast(did.length ? 'Set to zero: ' + did.join(', ') : 'Nothing was ticked');
-    Promise.all([wipeVault, new Promise(function (r) { setTimeout(r, 900); })]).then(function () { location.reload(); });
+    new Promise(function (r) { setTimeout(r, 900); }).then(function () { location.reload(); });
   };
 
   /* ---------- safety copy (vault) ---------- */
-  function liveIds() { return S.sales().map(function (x) { return x.id; }); }
+  function liveIds() { return S.allSales().map(function (x) { return x.id; }); }      // deleted orders are still here, so they are not "missing"
   function paintVault() {
     var V = window.MBVault, box = $('vaultInfo'); if (!V) { box.textContent = 'The safety copy is not available in this browser.'; return; }
     V.idle().then(function () { return V.info(liveIds()); }).then(function (i) {
@@ -244,6 +283,64 @@
     });
   };
 
+  /* ---------- problems found ---------- */
+  function paintProblems() {
+    var P = window.MBProblems, list = P ? P.scan() : [], box = $('probList');
+    $('probInfo').textContent = !P ? 'Not available on this page.' : list.length ? list.length + (list.length === 1 ? ' saved record is' : ' saved records are') + ' broken. They are left out of the totals and the screens, and they are kept on this device.' : 'None. Every saved order and shift report can be read.';
+    box.innerHTML = list.slice(0, 50).map(function (x) { return '<div class="stat"><span>' + D.esc(x.kind === 'order' ? 'Order ' + x.name : x.name) + '</span><span>' + D.esc(x.why) + '</span></div>'; }).join('') + (list.length > 50 ? '<div class="stat"><span>and ' + (list.length - 50) + ' more</span><span></span></div>' : '');
+    $('probDownload').hidden = !list.length;
+    $('probDownload').onclick = function () { D.download('marina-bays-problems-' + D.todayPH() + '.json', JSON.stringify(list.map(function (x) { return { kind: x.kind, name: x.name, why: x.why, record: x.raw }; }))); };
+  }
+  /* ---------- deleted: orders and shifts that can be brought back by a manager ---------- */
+  function paintDeleted() {
+    var dl = S.deleted(), rows = [], box = $('delList');
+    dl.shifts.forEach(function (h) { rows.push({ kind: 'shift', no: h.no, label: 'Shift ' + h.no + (h.test ? ' (test)' : ''), amt: h.net, d: h.del, n: S.deleted().sales.filter(function (x) { return x.shift === h.no; }).length }); });
+    dl.sales.forEach(function (x) { if (x.del && x.del.via === 'shift') return; rows.push({ kind: 'sale', id: x.id, label: (x.rno || 'Order ' + x.n) + (x.test ? ' (test)' : ''), amt: x.net, d: x.del, why: S.restoreWhy(x) }); });
+    $('delInfo').textContent = rows.length ? rows.length + (rows.length === 1 ? ' item is' : ' items are') + ' deleted. They are kept, and left out of sales and reports.' : 'Nothing is deleted.';
+    box.innerHTML = rows.slice(0, 60).map(function (r, i) {
+      var when = r.d && r.d.t ? S.fmtDT(r.d.t) : '';
+      return '<div class="prow static"><div class="what"><b>' + D.esc(r.label) + ' · ' + D.peso(r.amt || 0) + '</b><span class="s">' + D.esc((r.kind === 'shift' ? r.n + ' orders · ' : '') + 'deleted ' + when + (r.d && r.d.by ? ' by ' + r.d.by : '') + (r.d && r.d.why ? ' · ' + r.d.why : '') + (r.d && r.d.mgr ? ' · manager PIN' : '') + (r.why ? ' · ' + r.why : '')) + '</span></div>' +
+        (r.kind === 'shift' || !r.why ? '<button class="btn" data-rs="' + i + '" type="button">Restore</button>' : '') + '</div>';
+    }).join('') + (rows.length > 60 ? '<div class="stat"><span>and ' + (rows.length - 60) + ' more</span><span></span></div>' : '');
+    box.onclick = async function (e) {
+      var b = e.target.closest('[data-rs]'); if (!b) return; var r = rows[+b.getAttribute('data-rs')]; if (!r) return;
+      var g = await MBGuard.ask({ title: 'Restore ' + r.label, detail: (r.kind === 'shift' ? 'The shift report and its ' + r.n + ' orders come back into the totals.' : 'The order comes back into the totals.') });
+      if (!g.ok) return;
+      var ok = r.kind === 'shift' ? S.restoreShift(r.no, { by: g.mgr ? 'Manager' : '', mgr: g.mgr }) : S.restoreSale(r.id, { by: g.mgr ? 'Manager' : '', mgr: g.mgr });
+      if (ok) { MBGuard.log('Restore ' + (r.kind === 'shift' ? 'shift' : 'order'), r.label + ' · ' + D.peso(r.amt || 0), g.reason, { before: { status: 'deleted' }, after: { status: 'active' } }); D.toast('Restored'); }
+      else D.toast('Could not restore it. Storage may be full.');
+      paintDeleted(); paintStats(); paintVault();
+    };
+  }
+  function paintTest() {
+    var on = S.testMode();
+    $('testInfo').textContent = on ? 'Test mode is ON. Only test orders and shifts show. Real ones are hidden but kept.' : 'Test mode is off. Real orders show.';
+    $('testToggleT').textContent = on ? 'Turn off Test mode' : 'Turn on Test mode';
+  }
+  $('testToggle').onclick = async function () {
+    var on = S.testMode();
+    if (S.current()) { D.toast('A shift is open. Close it first.'); return; }
+    if (!(await S.ask(on ? 'Real orders and reports show again.' : 'Only test orders show, with their own receipt numbers (T-). Real orders are hidden but kept.', on ? 'Turn off' : 'Turn on', on ? 'Turn off Test mode?' : 'Turn on Test mode?'))) return;
+    if (!S.setTestMode(!on)) { D.toast('Could not change Test mode.'); return; }
+    D.toast(on ? 'Test mode off' : 'Test mode on'); setTimeout(function () { location.reload(); }, 500);
+  };
+  $('custQ').oninput = function () {
+    var n = S.customerOrders($('custQ').value).length;
+    $('custInfo').textContent = $('custQ').value.trim().length < 2 ? '' : (n ? n + (n === 1 ? ' order has' : ' orders have') + ' this name.' : 'No orders have this name.'); $('custGo').hidden = !n;
+  };
+  $('custGo').onclick = async function () {
+    var q = $('custQ').value, n = S.customerOrders(q).length; if (!n) return;
+    var dp = await S.deletePrompt({ title: 'Remove a customer name from ' + n + (n === 1 ? ' order' : ' orders'), detail: 'The name is taken off. The sales, amounts and receipts numbers stay. This cannot be undone.', ok: 'Remove the name' });
+    if (!dp.ok) return;
+    var g = await MBGuard.ask({ title: 'Remove a customer name', detail: n + (n === 1 ? ' order' : ' orders') });
+    if (!g.ok) return;
+    var r = S.removeCustomerName(q, { by: g.mgr ? 'Manager' : '' });
+    if (r < 0) { D.toast('Could not save. Storage may be full. Nothing was changed.'); return; }
+    MBGuard.log('Remove customer name', r + (r === 1 ? ' order' : ' orders'), [dp.reason, g.reason].filter(Boolean).join(' · '), { before: { named: r }, after: { named: 0 } });      // the name itself is not written to the log
+    D.toast('Name removed from ' + r + (r === 1 ? ' order' : ' orders')); $('custQ').value = ''; $('custInfo').textContent = ''; $('custGo').hidden = true; paintStats();
+  };
+  paintDeleted(); paintTest();
+  paintProblems();
   paintStats(); paintVault();
   if (window.MBCloud) window.MBCloud.onStatus(paintStats);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

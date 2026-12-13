@@ -46,3 +46,11 @@ Before you rely on it:
 - Check Sent to kitchen on the done screen with the kitchen tablet signed in. Turn the Wi-Fi off and check the line says Not sent and Retry works when it comes back.
 - Print Bar Copy and Print Kitchen Copy on the printer. The label changes to Print Again after printing.
 - Orders, Receipts, Sheets and Correct order with the new receipt numbers (tests pass; try it once on the device).
+
+Update on 10 December 2026 (hardening Phase 0, safety net): The page now also loads problems.js so a broken saved order is skipped instead of crashing the page. No other change.
+
+Update on 11 December 2026 (hardening Phase 1, sales can never be erased): Delete order asks for a reason first and marks the order Deleted. The order id is fixed before Charge so a double tap or a retry after a full storage saves one order. Activity log lines for corrections and discounts keep before and after values.
+
+Update on 11 December 2026 (hardening Phase 2, inventory that follows every sale): After a sale that takes an item down to its low limit, one short message shows. It never delays or stops the sale. The order now carries the stock it used.
+
+Update on 13 December 2026 (hardening Phase 3, reports, receipts and legal): A privacy notice shows once per phone when a customer name is first saved. A bar shows receipts that did not print, with Print again. Print again after a good print is marked REPRINT.

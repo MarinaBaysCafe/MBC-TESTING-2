@@ -18,6 +18,7 @@
 <link rel="apple-touch-icon" href="../../shared/icons/counter-apple-touch-icon.png">
 <link rel="stylesheet" href="../../shared/css/app.css">
 <style>
+  #pq { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; background: #fff7e0; color: #8a5a00; font-size: 14px; } #pq[hidden] { display: none; } #pq button { min-height: 36px; border: none; border-radius: 8px; background: #0d3a4e; color: #fff; padding: 0 14px; font: inherit; }
   /* done screen: kitchen status and the bar / kitchen copies */
   .kst { margin: 12px 16px 0; font-size: 15px; font-weight: 600; color: var(--muted); }
   .kst.sent { color: #1f7a3a; }
@@ -141,6 +142,7 @@
     <nav class="apps" aria-label="Apps"><a href="../shift/">Shift</a><a href="../home/">Home</a></nav>
   </div>
 
+  <div class="checkbar" id="pq" hidden></div>
   <div class="pos-body">
     <div class="pos-left">
       <div class="searchbar pos-tools"><input id="q" type="search" placeholder="Search the menu" autocomplete="off"><div class="catbar" id="chips"></div><div class="tool-actions"><button class="ordbtn" id="drwBtn" type="button" style="display:none">Drawer</button><button class="ordbtn" id="oosBtn" type="button">Out of stock</button><button class="ordbtn" id="heldBtn" type="button" style="display:none">Held</button><button class="ordbtn" id="ordBtn" type="button">Orders</button></div></div>
@@ -162,10 +164,15 @@
 <script src="../../shared/js/storage-guard.js"></script>
 <script src="../../shared/js/money.js"></script>
 <script src="../../shared/js/vault.js"></script>
+<script src="../../shared/js/version.js"></script>
+<script src="../../shared/js/problems.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/kitchen.js"></script>
 <script src="../../shared/js/sheets.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
+<script src="../../shared/js/stock.js"></script>
+<script src="../../shared/js/printq.js"></script>
+<script src="../../shared/js/policies.js"></script>
 <script src="../../shared/js/guard.js"></script>
 <script src="../../shared/js/pos-config.js"></script>
 <script src="barcodes.js"></script>
@@ -193,6 +200,15 @@
   var CUST_KEY = 'marinabays_cust_v1', cust = '';
   try { cust = localStorage.getItem(CUST_KEY) || ''; } catch (e) { cust = ''; }
   function setCust(v) { cust = String(v || '').slice(0, 40); try { if (cust) localStorage.setItem(CUST_KEY, cust); else localStorage.removeItem(CUST_KEY); } catch (e) {} }
+  // The privacy notice: shown once on this phone when a customer name is first saved (and again after the notice is edited). It never blocks the order.
+  window.addEventListener('load', function () { if (window.MBPrintQ) MBPrintQ.mount(document.getElementById('pq')); });      // receipts that did not print
+  var noticeOpen = false;
+  document.addEventListener('change', function (e) {
+    if (!e.target.hasAttribute || !e.target.hasAttribute('data-cust') || !String(e.target.value || '').trim() || noticeOpen) return;
+    if (!window.MBPolicies || !MBPolicies.needsNotice()) return;
+    noticeOpen = true;
+    window.MBShift.ask(MBPolicies.get('privacy'), 'The customer has read it', 'Privacy notice').then(function (yes) { if (yes) MBPolicies.markSeen(); noticeOpen = false; }, function () { noticeOpen = false; });
+  });
   document.addEventListener('input', function (e) {      // the customer name box (in the order panel)
     if (!e.target.hasAttribute || !e.target.hasAttribute('data-cust')) return;
     setCust(e.target.value);
@@ -953,11 +969,12 @@
   }
   // delete an order of the open shift for good: confirm, PIN, and a line in the activity log
   async function deleteOrder(s) {
-    if (!(await S.ask('It is removed from sales and from this shift, as if it never happened. To keep it on file as Corrected, use Mark corrected instead.', 'Delete order', 'Delete ' + saleLabel(s) + ' (' + money(s.net) + ') for good?'))) return;
-    var g2 = await MBGuard.ask({ title: 'Delete ' + saleLabel(s), detail: money(s.net) + ' will be removed completely.' });
+    var dp = await S.deletePrompt({ title: 'Delete ' + saleLabel(s) + ' (' + money(s.net) + ')', detail: 'It stays on file as Deleted and is left out of sales, the drawer and reports. A manager can bring it back. To keep it as Corrected instead, use Mark corrected.', ok: 'Delete order' });
+    if (!dp.ok) return;
+    var g2 = await MBGuard.ask({ title: 'Delete ' + saleLabel(s), detail: money(s.net) + ' will be marked Deleted.' });
     if (!g2.ok) return;
-    var lbl = saleLabel(s) + ' · ' + money(s.net) + ' · ' + linesText(s);
-    if (S.deleteSale(s.id)) { MBGuard.log('Delete order', lbl, g2.reason); hId = null; paintOrdBtn(); renderHist(); D.toast('Order deleted'); } else D.toast('Could not delete this order');
+    var lbl = saleLabel(s) + ' · ' + money(s.net) + ' · ' + linesText(s), why2 = [dp.reason, g2.reason].filter(Boolean).join(' · ');
+    if (S.deleteSale(s.id, { by: (S.current() || {}).openedBy, why: why2, mgr: g2.mgr })) { MBGuard.log('Delete order', lbl, why2, { before: { status: 'active', net: s.net, pay: s.pay }, after: { status: 'deleted' } }); hId = null; paintOrdBtn(); renderHist(); D.toast('Order deleted'); } else D.toast('Could not delete this order');
   }
   $('sheet').addEventListener('click', function (e) {
     if (mode !== 'hist') return;
@@ -1020,7 +1037,7 @@
         var g1 = await MBGuard.ask({ title: 'Mark ' + saleLabel(s) + ' corrected', detail: money(s.net) + ' will be left out of the sales totals.' });
         if (!g1.ok) return;
         if (!S.markCorrected(s.id, rp.stock)) { D.toast('Could not mark this order corrected. Storage may be full.'); return; }
-        MBGuard.log('Corrected', saleLabel(s) + ' · ' + money(s.net), [rp.reason, g1.reason].filter(Boolean).join(' · '));
+        MBGuard.log('Corrected', saleLabel(s) + ' · ' + money(s.net), [rp.reason, g1.reason].filter(Boolean).join(' · '), { before: { status: 'active', pay: s.pay, net: s.net }, after: { status: 'corrected' } });
         paintOrdBtn(); renderOrd(s.id); D.toast('Order marked corrected');
       }
     } else if (t.id === 'ordDel') {
@@ -1030,7 +1047,7 @@
       if (!rf.ok) return;
       var g3 = await MBGuard.ask({ title: 'Correct ' + saleLabel(s), detail: 'The old order is marked Corrected when you complete the new one.' });
       if (!g3.ok) return;
-      MBGuard.log('Correct order', saleLabel(s) + ' · ' + money(s.net), [rf.reason, g3.reason].filter(Boolean).join(' · '));
+      MBGuard.log('Correct order', saleLabel(s) + ' · ' + money(s.net), [rf.reason, g3.reason].filter(Boolean).join(' · '), { before: { status: 'active', pay: s.pay, net: s.net }, after: { status: 'to be corrected' } });
       correctOrder(s);
     }
     else if (t.id === 'ordPrint') {
@@ -1103,7 +1120,7 @@
       if (!rf.ok) return;
       var g = await MBGuard.ask({ title: 'Correct ' + saleLabel(s), detail: 'The old order is marked Corrected when you complete the new one.' });
       if (!g.ok) return;
-      MBGuard.log('Correct order', saleLabel(s) + ' · ' + money(s.net), [rf.reason, g.reason].filter(Boolean).join(' · '));
+      MBGuard.log('Correct order', saleLabel(s) + ' · ' + money(s.net), [rf.reason, g.reason].filter(Boolean).join(' · '), { before: { status: 'active', pay: s.pay, net: s.net }, after: { status: 'to be corrected' } });
       correctOrder(s);
     })();
   })();

@@ -68,6 +68,8 @@
 <script src="../../shared/js/inventory-default.js"></script>
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/vault.js"></script>
+<script src="../../shared/js/version.js"></script>
+<script src="../../shared/js/problems.js"></script>
 <script src="../../shared/js/shift-lib.js"></script>
 <script src="../../shared/js/sheets.js"></script>
 <script src="../../shared/js/daily-inv.js"></script>
@@ -191,7 +193,7 @@
     var lb = label(s);
     if (a === 'print') {
       var b = document.querySelector('[data-act="print"]'); b.disabled = true; var old = b.textContent; b.textContent = 'Printing...';
-      try { var m = await window.MBPrinter.print('pos', function (p) { p.center('*** REPRINT ***'); S.saleReceipt(p, s); }); window.MBGuard.log('Reprint', lb + ' · ' + N(s.net), ''); if (m) D.toast(m); }
+      try { var m = await window.MBPrinter.print('pos', function (p) { p.center('*** REPRINT ***'); S.saleReceipt(p, s); }); if (!m && window.MBPrintQ) MBPrintQ.ok(s.id, 'sale'); window.MBGuard.log('Reprint', lb + ' · ' + N(s.net), ''); if (m) D.toast(m); }
       finally { b.disabled = false; b.textContent = old; }
     } else if (a === 'text') {
       var t = receiptText(s);

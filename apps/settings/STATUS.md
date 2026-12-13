@@ -17,3 +17,11 @@ Roles (3 December 2026): this page is now for the owner and managers. A cashier 
 Look (3 December 2026): fixed the cards being squeezed and cut off on a phone (they are now inside <main> so the page scrolls). Same header as every page, with a Home button instead of a back arrow.
 
 POS update (7 December 2026): the Activity log text says Corrections, deletes and manual discounts (lines written before keep the words they were written with).
+
+Update on 10 December 2026 (hardening Phase 0, safety net): New About this app card showing the version. Nothing else changed.
+
+Update on 11 December 2026 (hardening Phase 1, sales can never be erased): The activity log shows before and after values.
+
+Update on 11 December 2026 (hardening Phase 2, inventory that follows every sale): New Stock reasons card: the waste and adjustment reasons, one per line. Empty means the built in list.
+
+Update on 13 December 2026 (hardening Phase 3, reports, receipts and legal): New Policies card with the privacy notice, terms and refund policy (drafts to start, not legal advice).

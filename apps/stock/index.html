@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js"></script>
+<script src="../../shared/js/quota.js"></script>
+<script src="../../shared/js/util.js"></script>
+<script src="../../shared/js/version.js"></script>
+<script src="../../shared/js/firebase-config.js"></script>
+<script src="../../shared/js/cloud.js" data-uses="config,dailyinv,recipes,sales,stockmv" data-listen="sales,stockmv"></script>
+<meta name="robots" content="noindex, nofollow">
+<meta name="author" content="Marina Bay's Cafe">
+<meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
+<title>Marina Bay's Cafe Stock</title>
+<meta name="theme-color" content="#0d3a4e">
+<link rel="icon" type="image/png" href="../../shared/icons/favicon-32.png">
+<link rel="stylesheet" href="../../shared/css/app.css">
+<style>
+  .view { display: none; } .view.on { display: block; }
+  .bar { padding: 10px 16px; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .bar.warn { color: #8a5a00; background: #fff7e0; } .bar.bad { color: #b3261e; background: #fdecea; }
+  .grp { padding: 12px 16px 4px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 12px 16px; border: none; border-bottom: 1px solid var(--line); background: #fff; font: inherit; color: var(--ink); cursor: pointer; }
+  .row .nm { flex: 1; min-width: 0; } .row .nm small { display: block; color: var(--muted); font-size: 12px; }
+  .row .lv { font-variant-numeric: tabular-nums; font-weight: 650; }
+  .lv.low { color: #8a5a00; } .lv.neg, .lv.out { color: #b3261e; }
+  .form { padding: 6px 16px 14px; background: var(--soft); border-bottom: 1px solid var(--line); }
+  .fr { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--line); }
+  .fr:last-of-type { border-bottom: none; } .fr label { font-size: 15px; }
+  .fr input, .fr select { flex: 1; min-width: 0; max-width: 230px; border: none; border-bottom: 1.5px solid #c9c1b5; background: none; font: inherit; font-size: 16px; padding: 6px 2px; color: var(--ink); text-align: right; }
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 12px 16px; }
+  .seg button { min-height: 44px; border: 1.5px solid #c9c1b5; border-radius: 10px; background: #fff; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
+  .seg button.on { background: #0d3a4e; border-color: #0d3a4e; color: #fff; }
+  .go { display: block; width: calc(100% - 32px); margin: 12px 16px; min-height: 48px; border: none; border-radius: 12px; background: #0d3a4e; color: #fff; font: inherit; font-weight: 650; font-size: 16px; cursor: pointer; }
+  .go:disabled { opacity: .5; }
+  .msg { margin: 0; padding: 10px 16px; font-size: 14px; } .msg.ok { color: #1b6b3a; } .msg.err { color: #b3261e; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); background: #fff; position: sticky; bottom: 0; }
+  .tabs button { min-height: 52px; border: none; background: none; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+  .tabs button.on { color: #0d3a4e; font-weight: 700; box-shadow: inset 0 3px 0 #0d3a4e; }
+  .tabs.one { grid-template-columns: 1fr; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; } .tbl td, .tbl th { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; } .tbl td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .wrap { overflow-x: auto; }
+  .note { padding: 10px 16px; font-size: 13px; color: var(--muted); }
+</style>
+<link rel="stylesheet" href="../../shared/css/wide.css">
+<link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
+</head>
+<body class="pg-stock">
+<div class="app">
+  <div class="top">
+    <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
+    <div><b>Marina Bay's Cafe</b><span class="sub">Stock</span></div>
+    <nav class="apps" aria-label="Apps"><a href="../home/">Home</a></nav>
+  </div>
+  <main id="main">
+    <!-- LEVELS -->
+    <section class="view on" id="v-levels" data-mgr>
+      <div class="bar" id="lvSummary" role="status"></div>
+      <div id="lvList"></div>
+      <div class="form" id="limitForm" hidden>
+        <div class="fr"><label id="limitLabel" for="limitIn">Low stock limit</label><input id="limitIn" type="number" inputmode="decimal" min="0" step="any" placeholder="0 = no limit"></div>
+        <button class="go" id="limitSave" type="button">Save limit</button>
+        <p class="msg" id="limitMsg" role="status"></p>
+      </div>
+      <p class="note">Stock is worked out from the last count, the movements since, and what each sale used (from the recipes). If you rename an item on the Inventory lists, its history stays under the old name. Selling is never stopped by a low or negative number.</p>
+    </section>
+
+    <!-- MOVE -->
+    <section class="view" id="v-move">
+      <div class="seg" id="kinds"></div>
+      <div class="form" id="mvForm">
+        <div class="fr"><label for="mvItem">Item</label><select id="mvItem"></select></div>
+        <div class="fr" id="rowTo" hidden><label for="mvTo">Move to</label><select id="mvTo"></select></div>
+        <div class="fr"><label for="mvQty" id="mvQtyL">Amount</label><input id="mvQty" type="number" inputmode="decimal" step="any" placeholder="0"></div>
+        <div class="fr" id="rowWhy" hidden><label for="mvWhy">Reason</label><select id="mvWhy"></select></div>
+        <div class="fr" id="rowSup" hidden><label for="mvSup">Supplier</label><input id="mvSup" type="text" maxlength="60" autocomplete="off"></div>
+        <div class="fr" id="rowCost" hidden><label for="mvCost">Cost in pesos</label><input id="mvCost" type="number" inputmode="decimal" min="0" step="0.01"></div>
+        <div class="fr"><label for="mvNote">Note</label><input id="mvNote" type="text" maxlength="120" autocomplete="off" placeholder="optional"></div>
+      </div>
+      <button class="go" id="mvSave" type="button">Save</button>
+      <p class="msg" id="mvMsg" role="status"></p>
+      <p class="note" id="mvHelp"></p>
+    </section>
+
+    <!-- COUNT -->
+    <section class="view" id="v-count" data-mgr>
+      <div class="form"><div class="fr"><label for="cntWhere">Count</label><select id="cntWhere"></select></div></div>
+      <div id="cntList"></div>
+      <button class="go" id="cntSave" type="button">Save the count</button>
+      <p class="msg" id="cntMsg" role="status"></p>
+      <div class="wrap" id="cntResult"></div>
+      <p class="note">Leave an item empty to skip it. A count sets the stock to the number you enter and records the difference from what the app expected.</p>
+    </section>
+
+    <!-- REPORTS -->
+    <section class="view" id="v-reports" data-mgr>
+      <div class="grp">No recipe</div>
+      <div id="rpNoRecipe"></div>
+      <div class="grp">Recipe ingredients with no stock item</div>
+      <div id="rpUnlinked"></div>
+      <div class="grp">Count differences</div>
+      <div class="wrap" id="rpVar"></div>
+      <div class="grp">Movements</div>
+      <div class="wrap" id="rpMoves"></div>
+      <button class="go" id="rpCsv" type="button">Download all movements (CSV)</button>
+    </section>
+  </main>
+  <nav class="tabs" id="tabs" aria-label="Stock sections">
+    <button data-v="levels" class="on" data-mgr>Levels</button><button data-v="move">Move</button><button data-v="count" data-mgr>Count</button><button data-v="reports" data-mgr>Reports</button>
+  </nav>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="../../shared/js/app-data.js"></script>
+<script src="../../shared/js/daily-inv.js"></script>
+<script src="../../shared/js/problems.js"></script>
+<script src="../../shared/js/shift-lib.js"></script>
+<script src="../../shared/js/stock.js"></script>
+<script src="../../shared/js/pos-config.js"></script>
+<script>
+(function () {
+  var D = window.MBData, S = window.MBShift, K = window.MBStock, $ = function (id) { return document.getElementById(id); };
+  var limited = !!(window.MBRole && MBRole.limited && MBRole.limited());
+  var view = limited ? 'move' : 'levels', kind = 'waste', limitKey = '';
+  var KIND_LIST = limited ? [['waste', 'Waste']] : [['in', 'Stock in'], ['waste', 'Waste'], ['adj', 'Adjust'], ['transfer', 'Move']];
+  function esc(s) { return D.esc(s); }
+  function num(n) { n = Math.round(Number(n) * 10000) / 10000; return String(n); }
+  function when(t) { return t ? new Date(t).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
+  function sheetOf(k) { return K.parseKey(k).sheet; }
+  function say(id, text, bad) { var e = $(id); e.textContent = text || ''; e.className = 'msg ' + (text ? (bad ? 'err' : 'ok') : ''); }
+
+  function show(v) {
+    view = v;
+    [].forEach.call(document.querySelectorAll('.view'), function (s) { s.classList.toggle('on', s.id === 'v-' + v); });
+    [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
+    paint();
+  }
+  $('tabs').onclick = function (e) { var b = e.target.closest('button[data-v]'); if (b) show(b.getAttribute('data-v')); };
+
+  /* ---------- levels ---------- */
+  function itemRows(lv) { return Object.keys(lv).map(function (k) { return lv[k]; }).sort(function (a, b) { var A = K.label(a.key).toLowerCase(), B = K.label(b.key).toLowerCase(); return A < B ? -1 : A > B ? 1 : 0; }); }
+  function paintLevels() {
+    var lv = K.levels(), rows = itemRows(lv), low = K.lowItems(lv), neg = K.negativeItems(lv), box = $('lvList');
+    var bar = $('lvSummary'); bar.className = 'bar' + (neg.length ? ' bad' : low.length ? ' warn' : '');
+    bar.textContent = !rows.length ? 'No stock items yet. Add your items on the Inventory page (Bar, Kitchen and Stockroom lists), then they show here.' : rows.length + (rows.length === 1 ? ' item' : ' items') + (low.length ? ' · ' + low.length + ' low' : '') + (neg.length ? ' · ' + neg.length + ' below zero' : '');
+    var out = '', last = '';
+    rows.forEach(function (r) {
+      var sh = sheetOf(r.key); if (sh !== last) { last = sh; out += '<div class="grp">' + esc(K.SHEET_NAMES[sh] || sh) + '</div>'; }
+      var m = K.minOf(r.key), cls = r.q < 0 ? 'neg' : (m > 0 && r.q <= 0 ? 'out' : (m > 0 && r.q <= m ? 'low' : ''));
+      var hint = !r.counted && !r.moved && !r.used ? 'not counted yet' : (!r.counted ? 'no count yet' : '');
+      out += '<button class="row" data-k="' + esc(r.key) + '"><span class="nm">' + esc(K.parseKey(r.key).name) + '<small>' + (m > 0 ? 'low at ' + num(m) : 'no low limit') + (hint ? ' · ' + hint : '') + '</small></span><span class="lv ' + cls + '">' + num(r.q) + '</span></button>';
+    });
+    box.innerHTML = out;
+    box.onclick = function (e) { var b = e.target.closest('.row[data-k]'); if (!b) return; limitKey = b.getAttribute('data-k'); $('limitLabel').textContent = 'Low limit: ' + K.label(limitKey); $('limitIn').value = K.minOf(limitKey) || ''; $('limitForm').hidden = false; say('limitMsg', ''); $('limitIn').focus(); };
+  }
+  $('limitSave').onclick = function () {
+    var n = $('limitIn').value === '' ? 0 : Number($('limitIn').value);
+    if (!isFinite(n) || n < 0) { say('limitMsg', 'Enter 0 or a number above 0.', true); return; }
+    if (K.setMin(limitKey, n)) { say('limitMsg', n > 0 ? 'Saved. You will be warned at ' + num(n) + ' or less.' : 'Limit removed.'); paintLevels(); }
+    else say('limitMsg', 'Could not save. Storage may be full. Nothing was changed.', true);
+  };
+
+  /* ---------- move ---------- */
+  function itemOptions(sel, onlyListed) {
+    var lv = K.levels(), by = {}, h = '<option value="">Choose an item</option>';
+    itemRows(lv).forEach(function (r) { (by[sheetOf(r.key)] = by[sheetOf(r.key)] || []).push(r); });
+    ['bar', 'kitchen', 'stock'].forEach(function (s) { if (by[s]) h += '<optgroup label="' + esc(K.SHEET_NAMES[s]) + '">' + by[s].map(function (r) { return '<option value="' + esc(r.key) + '"' + (r.key === sel ? ' selected' : '') + '>' + esc(K.parseKey(r.key).name) + '</option>'; }).join('') + '</optgroup>'; });
+    return h;
+  }
+  function paintMove() {
+    $('kinds').style.gridTemplateColumns = 'repeat(' + KIND_LIST.length + ', 1fr)';
+    if (!KIND_LIST.some(function (k) { return k[0] === kind; })) kind = KIND_LIST[0][0];
+    $('kinds').innerHTML = KIND_LIST.map(function (k) { return '<button type="button" data-k="' + k[0] + '" class="' + (k[0] === kind ? 'on' : '') + '">' + k[1] + '</button>'; }).join('');
+    $('mvItem').innerHTML = itemOptions($('mvItem').value); $('mvTo').innerHTML = itemOptions('');
+    $('rowTo').hidden = kind !== 'transfer'; $('rowWhy').hidden = !(kind === 'waste' || kind === 'adj'); $('rowSup').hidden = $('rowCost').hidden = kind !== 'in';
+    $('mvQtyL').textContent = kind === 'adj' ? 'Change by (+ or -)' : 'Amount';
+    if (kind === 'waste' || kind === 'adj') $('mvWhy').innerHTML = '<option value="">Choose a reason</option>' + K.reasons(kind).map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('');
+    $('mvHelp').textContent = { 'in': 'Stock that came in. Adds to the level.', waste: 'Stock that was thrown away or lost. Takes away from the level. A reason is needed.', adj: 'A correction by hand. Use plus to add and minus to take away. A reason is needed. Nothing is ever deleted: to fix a mistake, add another record.', transfer: 'Moves stock from one item to another, for example Stockroom to Bar.' }[kind];
+  }
+  $('kinds').onclick = function (e) { var b = e.target.closest('button[data-k]'); if (!b) return; kind = b.getAttribute('data-k'); say('mvMsg', ''); paintMove(); };
+  $('mvSave').onclick = function () {
+    var by = ''; try { by = (S.current() || {}).openedBy || ''; } catch (e) {}
+    var r = K.add({ k: kind, item: $('mvItem').value, to: $('mvTo').value, q: $('mvQty').value === '' ? NaN : $('mvQty').value, why: $('mvWhy').value, sup: $('mvSup').value, cost: $('mvCost').value, note: $('mvNote').value, by: by });
+    if (!r.ok) { say('mvMsg', r.error, true); return; }
+    say('mvMsg', K.KINDS[kind] + ' saved: ' + K.label(r.event.item) + ' ' + (kind === 'waste' ? '-' : kind === 'in' ? '+' : '') + num(r.event.q) + '.');
+    $('mvQty').value = ''; $('mvNote').value = ''; $('mvSup').value = ''; $('mvCost').value = ''; $('mvWhy').value = '';
+  };
+
+  /* ---------- count ---------- */
+  function paintCount() {
+    var cur = $('cntWhere').value || 'all';
+    $('cntWhere').innerHTML = '<option value="all">Every item</option>' + ['bar', 'kitchen', 'stock'].map(function (s) { return '<option value="' + s + '"' + (cur === s ? ' selected' : '') + '>' + K.SHEET_NAMES[s] + '</option>'; }).join('');
+    $('cntWhere').value = cur;
+    var lv = K.levels(), rows = itemRows(lv).filter(function (r) { return cur === 'all' || sheetOf(r.key) === cur; });
+    $('cntList').innerHTML = rows.map(function (r) { return '<div class="fr" style="padding:0 16px;background:#fff"><label for="c_' + esc(r.key) + '">' + esc(K.label(r.key)) + '<small style="display:block;color:var(--muted)">expected ' + num(r.q) + '</small></label><input data-ck="' + esc(r.key) + '" id="c_' + esc(r.key) + '" type="number" inputmode="decimal" min="0" step="any" placeholder="counted"></div>'; }).join('') || '<p class="note">No items yet.</p>';
+  }
+  $('cntWhere').onchange = function () { $('cntResult').innerHTML = ''; paintCount(); };
+  $('cntSave').onclick = function () {
+    var counts = [].map.call(document.querySelectorAll('#cntList input[data-ck]'), function (i) { return { item: i.getAttribute('data-ck'), q: i.value }; }).filter(function (c) { return c.q !== ''; });
+    if (!counts.length) { say('cntMsg', 'Enter at least one counted number.', true); return; }
+    for (var i = 0; i < counts.length; i++) if (!(Number(counts[i].q) >= 0)) { say('cntMsg', 'A count must be 0 or more.', true); return; }
+    var by = ''; try { by = (S.current() || {}).openedBy || ''; } catch (e) {}
+    var r = K.recordCount(counts, by);
+    if (!r.ok) { say('cntMsg', r.error + (r.rows.length ? ' ' + r.rows.length + ' were saved before it stopped.' : ''), true); paintCount(); return; }
+    say('cntMsg', 'Count saved for ' + r.rows.length + (r.rows.length === 1 ? ' item.' : ' items.'));
+    $('cntResult').innerHTML = '<table class="tbl"><tr><th>Item</th><th>Expected</th><th>Counted</th><th>Difference</th></tr>' + r.rows.map(function (x) { return '<tr><td>' + esc(K.label(x.item)) + '</td><td class="n">' + num(x.expected) + '</td><td class="n">' + num(x.counted) + '</td><td class="n" style="color:' + (x.variance < 0 ? '#b3261e' : x.variance > 0 ? '#1b6b3a' : 'inherit') + '">' + (x.variance > 0 ? '+' : '') + num(x.variance) + '</td></tr>'; }).join('') + '</table>';
+    paintCount();
+  };
+
+  /* ---------- reports ---------- */
+  function csvCell(v) { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function paintReports() {
+    var nr = K.noRecipe(), ul = K.unlinked();
+    $('rpNoRecipe').innerHTML = nr.length ? nr.map(function (x) { return '<div class="row" style="cursor:default"><span class="nm">' + esc(x.name) + (x.opt ? ' · ' + esc(x.opt) : '') + '<small>last sold ' + esc(when(x.last)) + '</small></span><span class="lv">' + num(x.n) + ' sold</span></div>'; }).join('') : '<p class="note">Every item sold so far had a recipe with a stock item.</p>';
+    $('rpUnlinked').innerHTML = ul.length ? ul.slice(0, 80).map(function (x) { return '<div class="row" style="cursor:default"><span class="nm">' + esc(x.ingredient) + '<small>' + esc(x.recipe + (x.size ? ' · ' + x.size : '')) + '</small></span></div>'; }).join('') + (ul.length > 80 ? '<p class="note">and ' + (ul.length - 80) + ' more</p>' : '') : '<p class="note">None.</p>';
+    var v = K.variances().reverse().slice(0, 60);
+    $('rpVar').innerHTML = v.length ? '<table class="tbl"><tr><th>When</th><th>Item</th><th>Expected</th><th>Counted</th><th>Diff</th></tr>' + v.map(function (x) { return '<tr><td>' + esc(when(x.t)) + '</td><td>' + esc(K.label(x.item)) + '</td><td class="n">' + num(x.expected) + '</td><td class="n">' + num(x.counted) + '</td><td class="n">' + (x.variance > 0 ? '+' : '') + num(x.variance) + '</td></tr>'; }).join('') + '</table>' : '<p class="note">No counts yet.</p>';
+    var mv = K.all().reverse().slice(0, 100);
+    $('rpMoves').innerHTML = mv.length ? '<table class="tbl"><tr><th>When</th><th>What</th><th>Item</th><th>Amount</th><th>Reason</th></tr>' + mv.map(function (e) { return '<tr><td>' + esc(when(e.t)) + '</td><td>' + esc(K.KINDS[e.k] || e.k) + '</td><td>' + esc(K.label(e.item)) + (e.to ? ' &rarr; ' + esc(K.label(e.to)) : '') + '</td><td class="n">' + num(e.q) + '</td><td>' + esc(e.why || e.note || '') + '</td></tr>'; }).join('') + '</table>' : '<p class="note">No movements yet.</p>';
+  }
+  $('rpCsv').onclick = function () {
+    var head = ['Date', 'Time', 'What', 'Item', 'To', 'Amount', 'Reason', 'Supplier', 'Cost', 'Expected', 'Difference', 'By', 'Note', 'Id'];
+    var rows = K.all().map(function (e) { var d = new Date(e.t); return [K.phDate(e.t), d.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hour12: false }), K.KINDS[e.k] || e.k, K.label(e.item), e.to ? K.label(e.to) : '', e.q, e.why || '', e.sup || '', e.cost || '', e.exp == null ? '' : e.exp, e.v == null ? '' : e.v, e.by || '', e.note || '', e.id]; });
+    D.download('marina-bays-stock-movements-' + D.todayPH() + '.csv', [head].concat(rows).map(function (r) { return r.map(csvCell).join(','); }).join('\r\n'), 'text/csv');
+    D.toast('CSV saved');
+  };
+
+  function paint() { if (view === 'levels') paintLevels(); else if (view === 'move') paintMove(); else if (view === 'count') paintCount(); else paintReports(); }
+  if (limited) { document.getElementById('tabs').classList.add('one'); }
+  show(view);
+})();
+</script>
+</body>
+</html>

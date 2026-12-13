@@ -22,3 +22,13 @@ Update on 7 December 2026: Kitchen tile
 
 A Kitchen tile after Receipts links to apps/kitchen/. It is shown to everyone (the kitchen tablet uses a staff account; the screen itself checks the staff list). Files touched: apps/home/index.html. Data touched: none.
 Before you rely on it: check the tile on a cashier phone and on a manager phone.
+
+Update on 8 December 2026: free reads, Phase 1. Home now listens to sales, shifts, expenses and counter only (the numbers it shows today). It no longer listens to menu, recipes and config: the menu and recipe tiles show a count that is read from the phone and is refreshed when those pages are opened or the phone syncs. Files touched: apps/home/index.html.
+
+Update on 10 December 2026 (hardening Phase 0, safety net): New bar when saved records are broken (managers and owners only, links to the Data page). The version is shown at the bottom. A cashier phone does not see the bar.
+
+Update on 11 December 2026 (hardening Phase 1, sales can never be erased): The page loads version.js so it can show the Update needed and TEST MODE bars. No other change.
+
+Update on 11 December 2026 (hardening Phase 2, inventory that follows every sale): New Stock tile, and a bar when items are at or below their low limit or below zero (selling is not stopped).
+
+Update on 13 December 2026 (hardening Phase 3, reports, receipts and legal): New Reports (managers) and Policies tiles.

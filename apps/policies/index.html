@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js"></script>
+<script src="../../shared/js/quota.js"></script>
+<script src="../../shared/js/util.js"></script>
+<script src="../../shared/js/version.js"></script>
+<script src="../../shared/js/firebase-config.js"></script>
+<script src="../../shared/js/cloud.js" data-uses="config" data-listen="none"></script>
+<meta name="robots" content="noindex, nofollow">
+<meta name="author" content="Marina Bay's Cafe">
+<meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
+<title>Marina Bay's Cafe Policies</title>
+<meta name="theme-color" content="#0d3a4e">
+<link rel="icon" type="image/png" href="../../shared/icons/favicon-32.png">
+<link rel="stylesheet" href="../../shared/css/app.css">
+<style>
+  .pol { padding: 16px; } .pol h2 { margin: 18px 0 8px; font-size: 18px; } .pol p { margin: 0 0 12px; line-height: 1.5; font-size: 16px; white-space: pre-line; }
+  .tabs { display: flex; gap: 6px; padding: 10px 16px; overflow-x: auto; } .tabs a { flex: none; min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; border: 1.5px solid #c9c1b5; border-radius: 20px; background: #fff; color: var(--ink); text-decoration: none; font-size: 14px; }
+</style>
+<link rel="stylesheet" href="../../shared/css/wide.css">
+<link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
+</head>
+<body class="pg-policies">
+<div class="app">
+  <div class="top">
+    <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
+    <div><b>Marina Bay's Cafe</b><span class="sub">Policies</span></div>
+    <nav class="apps" aria-label="Apps"><a href="../home/">Home</a></nav>
+  </div>
+  <div class="tabs"><a href="#privacy">Privacy</a><a href="#terms">Terms</a><a href="#refund">Refunds</a></div>
+  <main class="pol" id="main"></main>
+</div>
+<script src="../../shared/js/app-data.js"></script>
+<script src="../../shared/js/pos-config.js"></script>
+<script src="../../shared/js/policies.js"></script>
+<script>
+(function () {
+  var P = window.MBPolicies, esc = window.MBData.esc;
+  document.getElementById('main').innerHTML = [['privacy', 'Privacy notice'], ['terms', 'Terms of sale'], ['refund', 'Refunds and changes']].map(function (k) {
+    var t = P.get(k[0]).split('\n'); var title = t.shift(); return '<h2 id="' + k[0] + '">' + esc(title || k[1]) + '</h2><p>' + esc(t.join('\n').trim()) + '</p>';
+  }).join('');
+})();
+</script>
+</body>
+</html>

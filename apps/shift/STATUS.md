@@ -17,3 +17,9 @@ Google Sheets (3 December 2026): loads shared/js/sheets.js, so a phone set up fo
 Look (3 December 2026): same header and headings as every page (shared/css/ui.css). Header buttons are Home and POS.
 
 POS update (7 December 2026): Refunds are Corrected: the drawer rows are Cash payments then Corrected, not counted (a minus), the sales rows say Corrected orders, the Sales tab shows a Corrected badge, and the CSV columns are Cash corrected and Corrected. Mark corrected is offered for orders of the open shift only. The cashier blind close is unchanged.
+
+Update on 10 December 2026 (hardening Phase 0, safety net): The page now also loads problems.js so a broken saved order is skipped instead of crashing the page. No other change.
+
+Update on 11 December 2026 (hardening Phase 1, sales can never be erased): Deleting an order or a shift asks for a reason (a list plus a details line) and the Manager PIN, then marks it Deleted. Ending a shift is blocked while orders are held in the POS or a receipt is printing, and still warns about unsent orders.
+
+Update on 13 December 2026 (hardening Phase 3, reports, receipts and legal): New X-read button on the open shift: the report so far, the items sold, printable, and the shift stays open. A cashier phone gets the blind version without cash figures.

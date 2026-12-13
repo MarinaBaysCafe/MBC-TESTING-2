@@ -13,3 +13,11 @@ The PIN lock is on this page. The PIN is checked on the phone only, and there ar
 Roles (3 December 2026): this page stays open to cashiers. It loads roles.js so a cashier phone stays limited everywhere.
 
 Look (3 December 2026): same header and headings as every page (shared/css/ui.css). Header buttons are Home only.
+
+Update on 8 December 2026: free reads, Phase 1. The Printers page now uses data-listen="none": it opens no listener (it shows no synced list). Files touched: apps/printers/index.html.
+
+Update on 10 December 2026 (hardening Phase 0, safety net): The page now also loads problems.js so a broken saved order is skipped instead of crashing the page. No other change.
+
+Update on 11 December 2026 (hardening Phase 1, sales can never be erased): The page loads version.js so it can show the Update needed and TEST MODE bars. No other change.
+
+Update on 13 December 2026 (hardening Phase 3, reports, receipts and legal): New optional receipt lines: permit number, accreditation number, machine or serial number, date issued and other lines. They print under the TIN only when filled in.

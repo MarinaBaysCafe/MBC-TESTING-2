@@ -26,6 +26,7 @@
   .ing { padding: 8px 16px; border-bottom: 1px solid var(--line); }
   .ing .r1, .ing .r2 { display: flex; gap: 8px; align-items: center; }
   .ing .r2 { margin-top: 6px; }
+  .ing select.f { flex: 2; min-width: 0; }
   .ing .f { border: 1.5px solid #c9c1b5; border-radius: 6px; height: 44px; padding: 0 8px; font: inherit; background: #fff; color: var(--ink); min-width: 0; }
   .ing .f:focus { outline: none; border-color: var(--teal); }
   .ing .nm { flex: 1; }
@@ -213,20 +214,32 @@
     }
     $('rSize').onchange = $('rSize').oninput = function () { ed.size = $('rSize').value; };
   }
+  // the pick list of stock items (the Bar, Kitchen and Stockroom lists). An item that is no longer on a list stays selectable so the link is never lost silently.
+  function stockOptions(sel) {
+    var items = window.MBDailyInv && MBDailyInv.itemsBySheet ? MBDailyInv.itemsBySheet() : [], names = { bar: 'Bar', kitchen: 'Kitchen', stock: 'Stockroom' }, by = {}, found = !sel, h = '<option value="">No stock item (cost only)</option>';
+    items.forEach(function (it) { (by[it.sheet] = by[it.sheet] || []).push(it); if (it.key === sel) found = true; });
+    ['bar', 'kitchen', 'stock'].forEach(function (s) { if (by[s]) h += '<optgroup label="' + names[s] + '">' + by[s].map(function (it) { return '<option value="' + esc(it.key) + '"' + (it.key === sel ? ' selected' : '') + '>' + esc(it.name) + '</option>'; }).join('') + '</optgroup>'; });
+    if (!found) h += '<option value="' + esc(sel) + '" selected>' + esc(String(sel).replace(/^[^|]*\|/, '')) + ' (not on a list now)</option>';
+    return h;
+  }
   function paintIngs() {
     $('ings').innerHTML = ed.ingredients.map(function (g, i) {
       return '<div class="ing" data-i="' + i + '"><div class="r1"><input autocomplete="off" class="f nm g-n" type="text" list="invnames" maxlength="40" placeholder="Ingredient" value="' + esc(g.n) + '" aria-label="Ingredient">' +
         '<button class="x" data-rm="' + i + '" aria-label="Remove ingredient">&times;</button></div>' +
         '<div class="r2"><input autocomplete="off" class="f am g-a num" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount" value="' + esc(g.a) + '" aria-label="Amount">' +
         '<input autocomplete="off" class="f un g-u" type="text" list="units" maxlength="12" placeholder="Unit" value="' + esc(g.u) + '" aria-label="Unit">' +
-        '<input autocomplete="off" class="f co g-c num" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Cost ₱" value="' + esc(g.c) + '" aria-label="Cost in pesos"></div></div>';
+        '<input autocomplete="off" class="f co g-c num" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Cost ₱" value="' + esc(g.c) + '" aria-label="Cost in pesos"></div>' +
+        '<div class="r2"><select class="f g-i" aria-label="Stock item taken off when sold">' + stockOptions(g.inv) + '</select>' +
+        '<input autocomplete="off" class="f co g-s num" type="number" inputmode="decimal" min="0" step="any" placeholder="Uses" value="' + esc(g.uses == null ? '' : g.uses) + '" aria-label="How much of the stock item one serving uses, in the unit you count"></div></div>';
     }).join('');
     paintCost();
   }
   function readIngs() {
     var out = [];
     $('ings').querySelectorAll('.ing').forEach(function (r) {
-      out.push({ n: r.querySelector('.g-n').value.trim(), a: r.querySelector('.g-a').value, u: r.querySelector('.g-u').value.trim(), c: r.querySelector('.g-c').value });
+      var o = { n: r.querySelector('.g-n').value.trim(), a: r.querySelector('.g-a').value, u: r.querySelector('.g-u').value.trim(), c: r.querySelector('.g-c').value }, iv = r.querySelector('.g-i').value, us = r.querySelector('.g-s').value;
+      if (iv) o.inv = iv; if (us !== '') o.uses = us;
+      out.push(o);
     });
     return out;
   }
@@ -251,7 +264,7 @@
     if (it && !$('rName').value.trim()) $('rName').value = it.name;
     paintSize(); paintCost();
   };
-  $('addIng').onclick = function () { ed.ingredients = readIngs(); ed.ingredients.push({ n: '', a: '', u: '', c: '' }); paintIngs(); };
+  $('addIng').onclick = function () { ed.ingredients = readIngs(); ed.ingredients.push({ n: '', a: '', u: '', c: '' }); paintIngs(); };      // a new line has no stock link until you pick one
   $('ings').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-rm]'); if (!b) return;
     ed.ingredients = readIngs(); ed.ingredients.splice(+b.getAttribute('data-rm'), 1); paintIngs();
@@ -261,11 +274,12 @@
     var name = $('rName').value.trim();
     if (!name) { D.toast('Enter a name'); $('rName').focus(); return; }
     ed.name = name; ed.itemId = $('rItem').value; ed.size = $('rSize').value.trim();
-    ed.ingredients = readIngs().filter(function (g) { return g.n || g.a !== '' || g.c !== ''; });
+    ed.ingredients = readIngs().filter(function (g) { return g.n || g.a !== '' || g.c !== '' || g.inv; });
     ed.steps = $('rSteps').value.trim(); ed.notes = $('rNotes').value.trim();
     var idx = -1; R.recipes.forEach(function (x, n) { if (x.id === ed.id) idx = n; });
     if (idx === -1) R.recipes.push(ed); else R.recipes[idx] = ed;
-    persist('Saved'); openView(ed.id);
+    var half = ed.ingredients.filter(function (g) { return g.inv && !(Number(g.uses) > 0); }).length;
+    persist(half ? 'Saved. ' + half + (half === 1 ? ' ingredient has' : ' ingredients have') + ' a stock item but no Uses number, so nothing is taken off the stock for ' + (half === 1 ? 'it' : 'them') : 'Saved'); openView(ed.id);
   };
   $('delBtn').onclick = function () {
     if (!confirm('Delete "' + ed.name + '"?')) return;

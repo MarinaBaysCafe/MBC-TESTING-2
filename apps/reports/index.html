@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="../../shared/js/security.js"></script>
+<script src="../../shared/js/roles.js" data-manager-only></script>
+<script src="../../shared/js/quota.js"></script>
+<script src="../../shared/js/util.js"></script>
+<script src="../../shared/js/version.js"></script>
+<script src="../../shared/js/firebase-config.js"></script>
+<script src="../../shared/js/cloud.js" data-uses="sales,shifts,recipes,config,stockmv" data-listen="none"></script>
+<meta name="robots" content="noindex, nofollow">
+<meta name="author" content="Marina Bay's Cafe">
+<meta name="copyright" content="Copyright 2026 Marina Bay's Cafe. All rights reserved.">
+<title>Marina Bay's Cafe Reports</title>
+<meta name="theme-color" content="#0d3a4e">
+<link rel="icon" type="image/png" href="../../shared/icons/favicon-32.png">
+<link rel="stylesheet" href="../../shared/css/app.css">
+<style>
+  .view { display: none; } .view.on { display: block; }
+  .form { padding: 6px 16px 10px; background: var(--soft); border-bottom: 1px solid var(--line); }
+  .fr { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--line); }
+  .fr:last-child { border-bottom: none; } .fr label { font-size: 15px; }
+  .fr input, .fr select { flex: 1; min-width: 0; max-width: 220px; border: none; border-bottom: 1.5px solid #c9c1b5; background: none; font: inherit; font-size: 16px; padding: 6px 2px; color: var(--ink); text-align: right; }
+  .presets { display: flex; gap: 6px; padding: 10px 16px; overflow-x: auto; }
+  .presets button { flex: none; min-height: 40px; padding: 0 14px; border: 1.5px solid #c9c1b5; border-radius: 20px; background: #fff; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; }
+  .presets button.on { background: #0d3a4e; border-color: #0d3a4e; color: #fff; }
+  .acts { display: flex; gap: 8px; padding: 10px 16px; }
+  .acts button { flex: 1; min-height: 46px; border: none; border-radius: 12px; background: #0d3a4e; color: #fff; font: inherit; font-weight: 650; cursor: pointer; }
+  .acts button.sec { background: #fff; color: #0d3a4e; border: 1.5px solid #0d3a4e; }
+  .sum { padding: 12px 16px; font-size: 15px; border-bottom: 1px solid var(--line); } .sum b { font-variant-numeric: tabular-nums; }
+  .grp { padding: 12px 16px 4px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; } .tbl td, .tbl th { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; } .tbl td.n, .tbl th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .tbl tr.sz td { color: var(--muted); font-size: 12px; padding-top: 3px; padding-bottom: 3px; } .tbl tr.tot td { font-weight: 700; }
+  .wrap { overflow-x: auto; } .note { padding: 10px 16px; font-size: 13px; color: var(--muted); }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); background: #fff; position: sticky; bottom: 0; }
+  .tabs button { min-height: 52px; border: none; background: none; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; } .tabs button.on { color: #0d3a4e; font-weight: 700; box-shadow: inset 0 3px 0 #0d3a4e; }
+  .warnrow { color: #b3261e; }
+</style>
+<link rel="stylesheet" href="../../shared/css/wide.css">
+<link rel="stylesheet" href="../../shared/css/brand.css">
+<link rel="stylesheet" href="../../shared/css/ui.css">
+</head>
+<body class="pg-reports">
+<div class="app">
+  <div class="top">
+    <a class="logo" href="../home/" aria-label="Home"><img src="../../shared/icons/logo-64.png" alt=""></a>
+    <div><b>Marina Bay's Cafe</b><span class="sub">Reports</span></div>
+    <nav class="apps" aria-label="Apps"><a href="../home/">Home</a></nav>
+  </div>
+  <main id="main">
+    <div class="presets" id="presets"><button data-p="today">Today</button><button data-p="week">This week</button><button data-p="month" class="on">This month</button><button data-p="last">Last month</button></div>
+    <div class="form">
+      <div class="fr"><label for="from">From</label><input id="from" type="date"></div>
+      <div class="fr"><label for="to">To</label><input id="to" type="date"></div>
+      <div class="fr" id="shiftRow"><label for="shift">Shift</label><select id="shift"></select></div>
+    </div>
+    <div class="acts"><button id="csvBtn" type="button">Download CSV</button><button id="pdfBtn" type="button" class="sec">Download PDF</button></div>
+    <p class="note" id="msg" role="status"></p>
+    <section class="view on" id="v-items"><div class="sum" id="itSum"></div><div class="wrap" id="itBody"></div></section>
+    <section class="view" id="v-tax"><div class="sum" id="txSum"></div><div class="wrap" id="txBody"></div></section>
+    <section class="view" id="v-disc"><div class="sum" id="dsSum"></div><div id="dsBody"></div></section>
+    <section class="view" id="v-margin"><div class="sum" id="mgSum"></div><div class="wrap" id="mgBody"></div></section>
+  </main>
+  <nav class="tabs" id="tabs" aria-label="Reports"><button data-v="items" class="on">Items sold</button><button data-v="tax">Tax</button><button data-v="disc">Discounts and voids</button><button data-v="margin">Margin</button></nav>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="../../shared/js/app-data.js"></script>
+<script src="../../shared/js/money.js"></script>
+<script src="../../shared/js/problems.js"></script>
+<script src="../../shared/js/shift-lib.js"></script>
+<script src="../../shared/js/daily-inv.js"></script>
+<script src="../../shared/js/stock.js"></script>
+<script src="../../shared/js/pos-config.js"></script>
+<script src="../../shared/js/pdf.js"></script>
+<script src="../../shared/js/reports.js"></script>
+<script>
+(function () {
+  var D = window.MBData, S = window.MBShift, R = window.MBReports, M = window.MBMoney, $ = function (id) { return document.getElementById(id); };
+  var view = 'items';
+  function esc(s) { return D.esc(s); }
+  function N(c) { return D.peso(M.fromC(c)); }
+  function P(c) { return M.fromC(c).toFixed(2); }
+  function addDays(ymd, n) { var t = new Date(ymd + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+  function setRange(from, to) { $('from').value = from; $('to').value = to; paint(); }
+  function preset(p) {
+    var t = D.todayPH(), y = +t.slice(0, 4), m = +t.slice(5, 7);
+    [].forEach.call(document.querySelectorAll('#presets button'), function (b) { b.classList.toggle('on', b.getAttribute('data-p') === p); });
+    if (p === 'today') setRange(t, t);
+    else if (p === 'week') { var dow = new Date(t + 'T00:00:00Z').getUTCDay(), mon = addDays(t, -((dow + 6) % 7)); setRange(mon, t); }
+    else if (p === 'month') setRange(t.slice(0, 8) + '01', t);
+    else { var py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1, first = py + '-' + (pm < 10 ? '0' : '') + pm + '-01'; setRange(first, addDays(t.slice(0, 8) + '01', -1)); }
+  }
+  $('presets').onclick = function (e) { var b = e.target.closest('button[data-p]'); if (b) preset(b.getAttribute('data-p')); };
+  $('from').onchange = $('to').onchange = function () { [].forEach.call(document.querySelectorAll('#presets button'), function (b) { b.classList.remove('on'); }); paint(); };
+  $('shift').onchange = paint;
+  $('tabs').onclick = function (e) { var b = e.target.closest('button[data-v]'); if (!b) return; view = b.getAttribute('data-v'); [].forEach.call(document.querySelectorAll('.view'), function (s) { s.classList.toggle('on', s.id === 'v-' + view); }); [].forEach.call(document.querySelectorAll('#tabs button'), function (x) { x.classList.toggle('on', x === b); }); paint(); };
+  function range() { var f = $('from').value, t = $('to').value; if (!f || !t || f > t) return null; return { from: f, to: t }; }
+  function shiftOptions(r) {
+    var keep = $('shift').value, list = {}, h = '<option value="">All shifts</option>';
+    R.ordersIn(r.from, r.to).forEach(function (s) { if (s.shift != null) list[s.shift] = 1; });
+    Object.keys(list).sort(function (a, b) { return a - b; }).forEach(function (n) { h += '<option value="' + n + '"' + (String(n) === keep ? ' selected' : '') + '>Shift ' + n + '</option>'; });
+    $('shift').innerHTML = h;
+  }
+  function shiftNo() { var v = $('shift').value; return v === '' ? null : Number(v); }
+
+  function paintItems(r) {
+    $('shiftRow').hidden = false; var it = R.itemsSold(r.from, r.to, { shift: shiftNo() });
+    $('itSum').innerHTML = '<b>' + it.rows.length + '</b> items · <b>' + it.totalQty + '</b> sold · <b>' + N(it.totalCents) + '</b>';
+    $('itBody').innerHTML = it.rows.length ? '<table class="tbl"><tr><th>Item</th><th class="n">Sold</th><th class="n">Sales</th></tr>' + it.rows.map(function (e) {
+      return '<tr><td><b>' + esc(e.name) + '</b></td><td class="n"><b>' + e.qty + '</b></td><td class="n">' + N(e.cents) + '</td></tr>' + (e.sizes.length > 1 || (e.sizes[0] && e.sizes[0].opt) ? e.sizes.map(function (z) { return '<tr class="sz"><td>&nbsp;&nbsp;' + esc(z.opt || 'Regular') + '</td><td class="n">' + z.qty + '</td><td class="n">' + N(z.cents) + '</td></tr>'; }).join('') : '');
+    }).join('') + '<tr class="tot"><td>Total</td><td class="n">' + it.totalQty + '</td><td class="n">' + N(it.totalCents) + '</td></tr></table>' : '<p class="note">No orders in this period.</p>';
+    return it;
+  }
+  function paintTax(r) {
+    $('shiftRow').hidden = true; var t = R.taxReport(r.from, r.to), z = t.total;
+    $('txSum').innerHTML = '<b>' + z.orders + '</b> orders · gross <b>' + N(z.gross) + '</b> · net <b>' + N(z.net) + '</b> · VAT <b>' + N(z.vat) + '</b>' + (t.vatRegistered ? '' : '<br><small>VAT is not turned on in Settings, so the VAT columns are 0.</small>');
+    $('txBody').innerHTML = t.rows.length ? '<table class="tbl"><tr><th>Date</th><th>First and last receipt</th><th class="n">Orders</th><th class="n">Gross</th><th class="n">Senior</th><th class="n">PWD</th><th class="n">Other disc.</th><th class="n">Net</th><th class="n">VAT-exempt</th><th class="n">VATable</th><th class="n">VAT</th><th class="n">Deleted</th></tr>' + t.rows.map(function (d) { return '<tr class="' + (d.mismatch ? 'warnrow' : '') + '"><td>' + esc(d.date) + '</td><td>' + esc(d.first) + (d.last && d.last !== d.first ? ' to ' + esc(d.last) : '') + '</td><td class="n">' + d.orders + '</td><td class="n">' + P(d.gross) + '</td><td class="n">' + P(d.senior) + '</td><td class="n">' + P(d.pwd) + '</td><td class="n">' + P(d.other) + '</td><td class="n">' + P(d.net) + '</td><td class="n">' + P(d.exempt) + '</td><td class="n">' + P(d.vatable) + '</td><td class="n">' + P(d.vat) + '</td><td class="n">' + d.deleted + '</td></tr>'; }).join('') + '<tr class="tot"><td>Total</td><td></td><td class="n">' + z.orders + '</td><td class="n">' + P(z.gross) + '</td><td class="n">' + P(z.senior) + '</td><td class="n">' + P(z.pwd) + '</td><td class="n">' + P(z.other) + '</td><td class="n">' + P(z.net) + '</td><td class="n">' + P(z.exempt) + '</td><td class="n">' + P(z.vatable) + '</td><td class="n">' + P(z.vat) + '</td><td class="n">' + z.deleted + '</td></tr></table>' : '<p class="note">No orders in this period.</p>';
+    return t;
+  }
+  function paintDisc(r) {
+    $('shiftRow').hidden = true; var x = R.discountReport(r.from, r.to);
+    $('dsSum').innerHTML = '<b>' + N(x.total) + '</b> given on <b>' + x.count + '</b> orders · <b>' + x.deleted.length + '</b> deleted · <b>' + x.corrected.length + '</b> corrected';
+    function tbl(rows, a, b) { return rows.length ? '<table class="tbl">' + rows.map(function (q) { return '<tr><td>' + esc(q[0]) + '</td><td class="n">' + esc(q[1]) + '</td></tr>'; }).join('') + '</table>' : '<p class="note">None.</p>'; }
+    $('dsBody').innerHTML = '<div class="grp">By discount type</div>' + tbl(x.byType.map(function (q) { return [q.name, N(q.cents)]; })) + '<div class="grp">By employee</div>' + tbl(x.byEmp.map(function (q) { return [q.name, N(q.cents)]; })) +
+      '<div class="grp">Deleted orders</div><div class="wrap">' + (x.deleted.length ? '<table class="tbl"><tr><th>Date</th><th>Receipt</th><th class="n">Amount</th><th>By and why</th></tr>' + x.deleted.map(function (q) { return '<tr><td>' + esc(q.date) + '</td><td>' + esc(q.rno) + '</td><td class="n">' + N(q.cents) + '</td><td>' + esc((q.by || '') + (q.why ? ' · ' + q.why : '') + (q.mgr ? ' · manager PIN' : '') + (q.via === 'shift' ? ' · with its shift' : '')) + '</td></tr>'; }).join('') + '</table>' : '<p class="note">No deleted orders in this period.</p>') + '</div>' +
+      '<div class="grp">Corrected orders</div><div class="wrap">' + (x.corrected.length ? '<table class="tbl"><tr><th>Date</th><th>Receipt</th><th class="n">Amount</th><th>Employee</th></tr>' + x.corrected.map(function (q) { return '<tr><td>' + esc(q.date) + '</td><td>' + esc(q.rno) + '</td><td class="n">' + N(q.cents) + '</td><td>' + esc(q.emp) + '</td></tr>'; }).join('') + '</table>' : '<p class="note">No corrected orders in this period.</p>') + '</div>';
+    return x;
+  }
+  function paintMargin(r) {
+    $('shiftRow').hidden = true; var m = R.margin(r.from, r.to);
+    $('mgSum').innerHTML = 'Sales without VAT <b>' + N(m.sales) + '</b> · cost of goods <b>' + N(m.cogs) + '</b> · margin <b>' + N(m.margin) + '</b> (' + m.pct + '%)' + (m.estimated ? '<br><small>' + m.estimated + ' older orders had no cost saved. Their cost uses today\'s recipe, so it is an estimate.</small>' : '') + (m.noCost.length ? '<br><small>' + m.noCost.length + ' items were sold with no recipe cost. Their cost counts as 0, so the margin may look too high.</small>' : '');
+    $('mgBody').innerHTML = m.rows.length ? '<table class="tbl"><tr><th>Item</th><th class="n">Sold</th><th class="n">Sales</th><th class="n">Cost</th><th class="n">Margin</th><th class="n">%</th></tr>' + m.rows.map(function (e) { return '<tr class="' + (e.missing ? 'warnrow' : '') + '"><td>' + esc(e.name) + (e.missing ? ' <small>(no cost for ' + e.missing + ')</small>' : '') + '</td><td class="n">' + e.qty + '</td><td class="n">' + P(e.cents) + '</td><td class="n">' + P(e.cost) + '</td><td class="n">' + P(e.margin) + '</td><td class="n">' + e.pct + '</td></tr>'; }).join('') + '</table>' + '<p class="note">Item cost uses today\'s recipe costs. The summary above uses the cost saved with each order.</p>' : '<p class="note">No orders in this period.</p>';
+    return m;
+  }
+  function paint() {
+    var r = range(); if (!r) { $('msg').textContent = 'Choose a From date that is not after the To date.'; return; } $('msg').textContent = '';
+    if (view === 'items') shiftOptions(r);
+    return view === 'items' ? paintItems(r) : view === 'tax' ? paintTax(r) : view === 'disc' ? paintDisc(r) : paintMargin(r);
+  }
+  function stamp(r) { return r.from + (r.from === r.to ? '' : '-to-' + r.to); }
+  function title(r) { return 'Marina Bay\'s Cafe, ' + r.from + (r.from === r.to ? '' : ' to ' + r.to); }
+  $('csvBtn').onclick = function () {
+    var r = range(); if (!r) return; var name = { items: 'items-sold', tax: 'tax-report', disc: 'discounts-and-voids', margin: 'margin' }[view], text;
+    if (view === 'items') text = R.itemsCsv(R.itemsSold(r.from, r.to, { shift: shiftNo() })); else if (view === 'tax') text = R.taxCsv(R.taxReport(r.from, r.to)); else if (view === 'disc') text = R.discountCsv(R.discountReport(r.from, r.to)); else text = R.marginCsv(R.margin(r.from, r.to));
+    D.download('marina-bays-' + name + '-' + stamp(r) + '.csv', text, 'text/csv'); D.toast('CSV saved');
+  };
+  $('pdfBtn').onclick = function () {
+    var r = range(); if (!r) return; var d, name = { items: 'items-sold', tax: 'tax-report', disc: 'discounts-and-voids', margin: 'margin' }[view];
+    if (view === 'items') { var it = R.itemsSold(r.from, r.to, { shift: shiftNo() }), rows = []; it.rows.forEach(function (e) { rows.push({ bold: true, cells: [e.name, 'All sizes', String(e.qty), P(e.cents)] }); if (e.sizes.length > 1 || (e.sizes[0] && e.sizes[0].opt)) e.sizes.forEach(function (z) { rows.push(['   ' + (z.opt || 'Regular'), '', String(z.qty), P(z.cents)]); }); }); rows.push({ bold: true, cells: ['Total', '', String(it.totalQty), P(it.totalCents)] });
+      d = { title: 'Items sold', subtitle: title(r) + (shiftNo() != null ? ', shift ' + shiftNo() : ''), sections: [{ headers: ['Item', 'Size', 'Sold', 'Sales (PHP)'], widths: [250, 90, 60, 115], align: ['l', 'l', 'r', 'r'], rows: rows, note: 'Corrected and deleted orders are not counted.' }] }; }
+    else if (view === 'tax') { var t = R.taxReport(r.from, r.to), z = t.total; var tr = t.rows.map(function (q) { return [q.date, q.first + (q.last && q.last !== q.first ? ' to ' + q.last : ''), String(q.orders), P(q.gross), P(q.senior), P(q.pwd), P(q.other), P(q.net), P(q.exempt), P(q.vatable), P(q.vat), String(q.deleted)]; }); tr.push({ bold: true, cells: ['Total', '', String(z.orders), P(z.gross), P(z.senior), P(z.pwd), P(z.other), P(z.net), P(z.exempt), P(z.vatable), P(z.vat), String(z.deleted)] });
+      d = { title: 'Tax report', landscape: true, subtitle: title(r), sections: [{ headers: ['Date', 'Receipts', 'Orders', 'Gross', 'Senior', 'PWD', 'Other', 'Net', 'VAT-exempt', 'VATable', 'VAT', 'Deleted'], widths: [58, 150, 42, 62, 54, 48, 52, 62, 66, 60, 50, 46], align: ['l', 'l', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], rows: tr, note: 'Amounts in PHP. Built from the VAT split saved with each order. Check it with your accountant before you file.' }] }; }
+    else if (view === 'disc') { var x = R.discountReport(r.from, r.to);
+      d = { title: 'Discounts and voids', subtitle: title(r), sections: [{ heading: 'By discount type', headers: ['Type', 'Amount (PHP)'], widths: [350, 165], align: ['l', 'r'], rows: x.byType.map(function (q) { return [q.name, P(q.cents)]; }) }, { heading: 'By employee', headers: ['Employee', 'Amount (PHP)'], widths: [350, 165], align: ['l', 'r'], rows: x.byEmp.map(function (q) { return [q.name, P(q.cents)]; }) },
+        { heading: 'Deleted orders', headers: ['Date', 'Receipt', 'Amount', 'By and why'], widths: [60, 85, 60, 310], align: ['l', 'l', 'r', 'l'], rows: x.deleted.map(function (q) { return [q.date, q.rno, P(q.cents), (q.by || '') + (q.why ? ' - ' + q.why : '') + (q.mgr ? ' - manager PIN' : '')]; }) },
+        { heading: 'Corrected orders', headers: ['Date', 'Receipt', 'Amount', 'Employee'], widths: [60, 85, 60, 310], align: ['l', 'l', 'r', 'l'], rows: x.corrected.map(function (q) { return [q.date, q.rno, P(q.cents), q.emp]; }) }] }; }
+    else { var m = R.margin(r.from, r.to); var mr = m.rows.map(function (e) { return [e.name + (e.missing ? ' (no cost for ' + e.missing + ')' : ''), String(e.qty), P(e.cents), P(e.cost), P(e.margin), String(e.pct)]; });
+      d = { title: 'Gross margin', subtitle: title(r), sections: [{ heading: 'Summary', headers: ['Sales without VAT', 'Cost of goods', 'Margin', 'Margin %'], widths: [150, 150, 130, 85], align: ['r', 'r', 'r', 'r'], rows: [[P(m.sales), P(m.cogs), P(m.margin), String(m.pct)]], note: m.estimated ? m.estimated + ' older orders had no saved cost, so their cost is an estimate from today\'s recipes.' : '' }, { heading: 'By item (today\'s recipe cost)', headers: ['Item', 'Sold', 'Sales', 'Cost', 'Margin', '%'], widths: [215, 50, 70, 70, 70, 40], align: ['l', 'r', 'r', 'r', 'r', 'r'], rows: mr }] }; }
+    d.footer = "Marina Bay's Cafe  -  made " + D.todayPH();
+    MBPdf.save('marina-bays-' + name + '-' + stamp(r) + '.pdf', d); D.toast('PDF saved');
+  };
+  preset('month');
+})();
+</script>
+</body>
+</html>

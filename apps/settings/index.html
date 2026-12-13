@@ -7,6 +7,7 @@
 <script src="../../shared/js/roles.js" data-manager-only></script>
 <script src="../../shared/js/quota.js"></script>
 <script src="../../shared/js/util.js"></script>
+<script src="../../shared/js/version.js"></script>
 <script src="../../shared/js/firebase-config.js"></script>
 <script src="../../shared/js/cloud.js" data-uses="config"></script>
 <title>Settings | Marina Bay's Cafe</title>
@@ -72,12 +73,40 @@
     <div id="audit"></div>
   </details>
   <section class="set-card">
+    <h3>Stock reasons</h3>
+    <div class="note">The reasons you can pick when you record waste or change the stock by hand. One per line. Leave a box empty to use the built in list.</div>
+    <div class="tagh">Waste</div>
+    <textarea id="whyWaste" class="n" rows="5" maxlength="400" style="width:100%" aria-label="Waste reasons, one per line"></textarea>
+    <div class="tagh">Adjustment</div>
+    <textarea id="whyAdj" class="n" rows="5" maxlength="400" style="width:100%" aria-label="Adjustment reasons, one per line"></textarea>
+    <div class="row"><button class="add" id="whySave">Save reasons</button></div>
+    <div class="note" id="whyMsg" role="status"></div>
+  </section>
+  <section class="set-card">
+    <h3>Policies</h3>
+    <div class="note">The privacy notice is shown to the customer once on each phone, when a customer name is first saved. All three are on the Policies page. These are plain language drafts, not legal advice. Please have the privacy notice and the refund policy checked before you rely on them. Saving a change shows the privacy notice again.</div>
+    <div class="tagh">Privacy notice</div>
+    <textarea id="polPrivacy" class="n" rows="9" maxlength="6000" style="width:100%" aria-label="Privacy notice"></textarea>
+    <div class="tagh">Terms of sale</div>
+    <textarea id="polTerms" class="n" rows="7" maxlength="6000" style="width:100%" aria-label="Terms of sale"></textarea>
+    <div class="tagh">Refund policy</div>
+    <textarea id="polRefund" class="n" rows="7" maxlength="6000" style="width:100%" aria-label="Refund policy"></textarea>
+    <div class="row"><button class="add" id="polSave">Save policies</button><button class="add" id="polDraft" type="button">Use the drafts again</button></div>
+    <div class="note" id="polMsg" role="status"></div>
+  </section>
+  <section class="set-card">
+    <h3>About this app</h3>
+    <div class="note" id="aboutVer">Version</div>
+  </section>
+  <section class="set-card">
     <h3>Reset</h3>
     <div class="note">Resets only these settings (methods, discounts, units, auto-print, beeper and table numbers) to the defaults. Sales, shifts, menu, inventory and recipes are never touched. Your current settings are kept so you can undo.</div>
     <div class="row"><button class="rm" id="reset">Reset settings</button><button class="add" id="undo">Undo reset</button></div>
   </section>
   </main>
 </div>
+<script src="../../shared/js/stock.js"></script>
+<script src="../../shared/js/policies.js"></script>
 <script src="../../shared/js/pos-config.js"></script>
 <script src="../../shared/js/guard.js"></script>
 <script>
@@ -144,11 +173,33 @@
     $('audit').innerHTML = l.length ? l.map(function (x) {
       var dt = new Date(x.t).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
       return '<div class="row stack"><b>' + esc(x.a) + '</b> <span class="muted">' + esc(dt) + '</span><div class="d">' +
-        esc(x.d) + (x.by ? ' · by ' + esc(x.by) : '') + (x.pos ? ' · ' + esc(x.pos) : '') + (x.why ? ' · "' + esc(x.why) + '"' : '') + (x.mgr ? ' · manager PIN' : '') + '</div></div>';
+        esc(x.d) + (x.by ? ' · by ' + esc(x.by) : '') + (x.pos ? ' · ' + esc(x.pos) : '') + (x.why ? ' · "' + esc(x.why) + '"' : '') + (x.bf !== undefined || x.af !== undefined ? ' · was ' + esc(baText(x.bf)) + ' now ' + esc(baText(x.af)) : '') + (x.mgr ? ' · manager PIN' : '') + '</div></div>';
     }).join('') : '<div class="note">Nothing logged yet.</div>';
   }
+  function baText(o) { if (o == null) return '-'; if (typeof o !== 'object') return String(o); return Object.keys(o).map(function (k) { return k + ' ' + o[k]; }).join(', ') || '-'; }
   paint(); paintAudit();
 })();
+  (function () { var el = document.getElementById('aboutVer'); if (el && window.MBVersion) el.textContent = 'Version ' + MBVersion.label + '. If a phone shows a different number than the others, it is running an older copy: close the app and open it again.'; })();
+  (function () {
+    var w = document.getElementById('whyWaste'), a = document.getElementById('whyAdj'), b = document.getElementById('whySave');
+    if (!w || !window.MBStock) return;
+    function paint() { var c = MBConfig.get().stock || {}; w.value = (c.waste || []).join('\n'); a.value = (c.adj || []).join('\n'); w.placeholder = MBStock.defaultReasons.waste.join('\n'); a.placeholder = MBStock.defaultReasons.adj.join('\n'); }
+    function lines(t) { var seen = {}, out = []; String(t || '').split('\n').forEach(function (x) { x = x.trim().slice(0, 40); if (x && !seen[x.toLowerCase()]) { seen[x.toLowerCase()] = 1; out.push(x); } }); return out.slice(0, 30); }
+    b.onclick = function () {
+      var ok1 = MBStock.setReasons('waste', lines(w.value)), ok2 = MBStock.setReasons('adj', lines(a.value));
+      document.getElementById('whyMsg').textContent = ok1 && ok2 ? 'Reasons saved.' : 'Could not save. Storage may be full. Nothing was changed.'; paint();
+    };
+    paint();
+  })();
+  (function () {
+    var P = window.MBPolicies, b = document.getElementById('polSave'); if (!P || !b) return;
+    var ids = { privacy: 'polPrivacy', terms: 'polTerms', refund: 'polRefund' };
+    function paint() { Object.keys(ids).forEach(function (k) { document.getElementById(ids[k]).value = P.get(k); }); }
+    function say(t) { document.getElementById('polMsg').textContent = t; }
+    b.onclick = function () { var m = {}; Object.keys(ids).forEach(function (k) { m[k] = document.getElementById(ids[k]).value; }); say(P.save(m) ? 'Policies saved. The privacy notice will show again on each phone.' : 'Could not save. Storage may be full. Nothing was changed.'); paint(); };
+    document.getElementById('polDraft').onclick = function () { Object.keys(ids).forEach(function (k) { document.getElementById(ids[k]).value = P.DRAFT[k]; }); say('The drafts are filled in. Press Save policies to keep them.'); };
+    paint();
+  })();
 </script>
 </body>
 </html>
